@@ -2,6 +2,8 @@ package app.minihub.phone.link
 
 import app.minihub.phone.data.NewEvent
 import app.minihub.phone.data.StoredEvent
+import app.minihub.phone.overlay.LookCheck
+import app.minihub.phone.overlay.MiniLook
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -31,6 +33,8 @@ sealed interface Frame {
     data class Ping(val time: Long) : Frame
     data class Pong(val time: Long) : Frame
     data class Settings(val rev: Int, val collect: Map<String, Boolean>) : Frame
+    /** How the PC's bot looks (hub to phone, optional): already checked by [LookCheck]. */
+    data class Look(val look: MiniLook) : Frame
     data class State(
         val battery: Int?,
         val charging: Boolean?,
@@ -187,6 +191,7 @@ object Frames {
             "ping" -> Frame.Ping(o.long("time"))
             "pong" -> Frame.Pong(o.long("time"))
             "settings" -> Frame.Settings(o.long("rev").toInt(), collect(o.optJSONObject("collect")))
+            "look" -> Frame.Look(LookCheck.read(o.optJSONObject("look") ?: throw Bad()) ?: throw Bad())
             "state" -> {
                 val battery = if (o.has("battery")) o.long("battery").toInt().also { if (it > 100) throw Bad() } else null
                 val network = o.optStr("network", 10)?.also { if (it !in NETWORKS) throw Bad() }
@@ -254,6 +259,7 @@ object Frames {
         is Frame.Ping -> JSONObject().put("t", "ping").put("time", f.time)
         is Frame.Pong -> JSONObject().put("t", "pong").put("time", f.time)
         is Frame.Settings -> JSONObject().put("t", "settings").put("rev", f.rev).put("collect", map(f.collect))
+        is Frame.Look -> JSONObject().put("t", "look").put("look", LookCheck.write(f.look))
         is Frame.State -> JSONObject().put("t", "state").apply {
             f.battery?.let { put("battery", it) }
             f.charging?.let { put("charging", it) }

@@ -1,0 +1,17 @@
+{
+  "t": "look",
+  "look": {
+    "avatar": "clawd",
+    "skin": "#d77757",
+    "worn": [
+      {
+        "id": "cap",
+        "name": "Cap",
+        "slot": "head",
+        "palette": { "a": "#2f6fdf", "b": "#1b3f80" },
+        "art": ["..aaaaaa..", ".aaaaaaaa.", "bbbbbbbbbb"],
+        "at": [7, -3]
+      }
+    ]
+  }
+}

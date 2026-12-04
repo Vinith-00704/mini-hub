@@ -700,7 +700,7 @@ the list of sources (update minimally); in `F:\mini-hub`: `docs/09-mini-bot-chan
 // runtime/lib/runtime.mjs
 //   POST /v1/prompts { text, source: 'room' }   (token) -> { id, state }; 503 when Mini's own session is not there
 //   POST /v1/prompts/reply { id }               (token) -> { id, text, partial, isError } | 404 { error: 'No such question.' }
-//   VERSION raised by one from what Phase 5 left (expected 9); the hub's ROOM_RUNTIME_VERSION (Task 6) is the new number
+//   VERSION raised by one from what Phase 5 left (expected 11); the hub's ROOM_RUNTIME_VERSION (Task 6) is the new number
 ```
 ```ts
 // hooks/lib/bridge.ts

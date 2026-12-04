@@ -114,7 +114,7 @@ export async function createHub(db: Store, deps: Deps): Promise<Hub> {
   const pairing = new Pairing({ link, tokens, devices, now, onChange: tell('devices') })
   // Set below, once the hub exists: a phone's "Stop on my PC too" is the hub's own Stop.
   let stopFromPhone: () => Promise<void> = async () => {}
-  const phones = new Phones({ db, link, events, devices, grants, log: deps.log, now, onStopRequest: () => stopFromPhone(), ...(deps.phones ? { options: deps.phones } : {}) })
+  const phones = new Phones({ db, link, events, devices, grants, log: deps.log, now, onStopRequest: () => stopFromPhone(), look: () => deps.mini.snapshot().look ?? null, ...(deps.phones ? { options: deps.phones } : {}) })
 
   const emit = (e: NewEvent & { deviceId: string }): void => {
     const { deviceId, ...event } = e
@@ -155,6 +155,7 @@ export async function createHub(db: Store, deps: Deps): Promise<Hub> {
   audit.onAppend(tell('audit'))
   stop.onChange(tell('state'))
   deps.mini.onChange(tell('mini'))
+  deps.mini.onChange(() => phones.pushLook())
 
   const expiry = setInterval(() => approvals.expireDue(), EXPIRE_EVERY_MS)
   expiry.unref()

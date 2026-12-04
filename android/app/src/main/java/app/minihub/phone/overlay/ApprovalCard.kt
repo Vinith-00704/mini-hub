@@ -12,6 +12,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import app.minihub.phone.Phone
 import app.minihub.phone.consent.Approvals
 import app.minihub.phone.consent.Question
 import app.minihub.phone.ui.Kit
@@ -220,7 +221,12 @@ class ApprovalCard(private val context: Context) {
 
     private fun build(q: Question): LinearLayout {
         val shadow = k.dp(Tokens.SHADOW_CARD_DP)
-        val sprite = SpriteView(context).apply { state = SpriteView.State.NeedsYou }
+        // The same crab as the floating bot, in the look the hub last sent; the question says who asks, so no tag here.
+        val sprite = SpriteView(context).apply {
+            state = SpriteView.State.NeedsYou
+            showTag = false
+            look = Phone.get(context).looks.load()
+        }
         val head = k.row().apply {
             addView(sprite, LinearLayout.LayoutParams(k.dp(40), k.dp(40)))
             addView(k.label("${q.who} is asking", 12f, Tone.INK), k.fill().apply { marginStart = k.dp(10) })

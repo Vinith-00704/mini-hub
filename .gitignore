@@ -131,3 +131,7 @@ desktop.ini
 
 # The look's token source is not a secret (it matches *token*.json above).
 !design/tokens.json
+
+# Invented example frames read by the protocol's and the phone's tests (they match pairing*.json and *token*.json above).
+!/protocol/examples/link/pairing-words.json
+!/protocol/examples/link/invalid/hello-no-token.json

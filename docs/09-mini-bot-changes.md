@@ -107,6 +107,14 @@ does not ask it to (`05`, "How replies are followed").
 
 The hub never reads or writes the bot's `trust.json`, never answers its cards, and never calls its permission routes.
 
+### Mini alive (runtime version 9)
+
+`GET /v1/state` gains `look`: `{ avatar, skin, sprite?, worn }`, the bot's ready-made look (the full art of each add-on
+it wears, or the bot's own sprite). The hub's `mini` connector checks it with the protocol's `miniLook` schema, leaves
+it out when it is missing (an older runtime) or invalid, and passes it to a paired phone as the optional `look` frame
+(`04`, "The look"). The runtime also serves `GET /v1/wardrobe` (the built-in add-ons, clips and moves); the hub does
+not use it. Nothing read from the PC's sensors is in the look or in the state.
+
 ## D. Running on the phone (Termux)
 
 The runtime and the plugin are used on the phone for the plumbing, with the phone app as the overlay (`08`).

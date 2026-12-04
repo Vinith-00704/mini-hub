@@ -77,6 +77,81 @@ class FramesTest {
         assertEquals(Frame.PairReveal("bm9uY2Utbm90LXJlYWwtMDE"), Frames.parse(File(examples, "valid/pair-reveal.json").readText()))
     }
 
+    // The look frame (docs/04 > The look): the phone's check must accept and refuse what the hub's schema does.
+    private fun item(slot: String, art: List<String>, x: Int, y: Int, id: String = slot) =
+        JSONObject().put("id", id).put("name", "Item").put("slot", slot).put("palette", JSONObject().put("a", "#2f6fdf"))
+            .put("art", org.json.JSONArray(art)).put("at", org.json.JSONArray().put(x).put(y))
+
+    private fun lookFrame(vararg worn: JSONObject, avatar: String = "clawd", sprite: JSONObject? = null) =
+        JSONObject().put("t", "look").put(
+            "look",
+            JSONObject().put("avatar", avatar).put("skin", "#d77757").put("worn", org.json.JSONArray(worn.toList())).apply { sprite?.let { put("sprite", it) } },
+        ).toString()
+
+    private fun spriteOf(width: Int, height: Int, withIdle: Boolean = true): JSONObject {
+        val picture = org.json.JSONArray((1..height).map { ".".repeat(width - 1) + "a" })
+        val frames = JSONObject().apply { if (withIdle) put("idle", org.json.JSONArray().put(picture)) else put("blink", org.json.JSONArray().put(picture)) }
+        return JSONObject().put("width", width).put("height", height).put("palette", JSONObject().put("a", "#336699")).put("frames", frames)
+    }
+
+    @Test
+    fun aLookWithARowOfTheWrongLengthIsRefused() {
+        assertNotNull(Frames.parse(lookFrame(item("head", listOf("aaaa", "aaaa"), 7, -3))))
+        assertNull(Frames.parse(lookFrame(item("head", listOf("aaaa", "aaa"), 7, -3))))
+    }
+
+    @Test
+    fun aLookWithTwoItemsInOneSlotIsRefused() {
+        assertNotNull(Frames.parse(lookFrame(item("head", listOf("aa"), 7, -3), item("eyes", listOf("aa"), 7, 3))))
+        assertNull(Frames.parse(lookFrame(item("head", listOf("aa"), 7, -3, "cap"), item("head", listOf("aa"), 7, -2, "crown"))))
+        // Only the crab wears add-ons.
+        assertNull(Frames.parse(lookFrame(item("head", listOf("aa"), 7, -3), avatar = "robot")))
+    }
+
+    @Test
+    fun aSpriteLookOutOfRangeIsRefused() {
+        val ok = Frames.parse(lookFrame(avatar = "custom", sprite = spriteOf(12, 10))) as Frame.Look
+        assertEquals(12, ok.look.sprite!!.width)
+        assertNull(Frames.parse(lookFrame(avatar = "custom", sprite = spriteOf(7, 10))))
+        assertNull(Frames.parse(lookFrame(avatar = "custom", sprite = spriteOf(12, 25))))
+        assertNull(Frames.parse(lookFrame(avatar = "custom", sprite = spriteOf(12, 10, withIdle = false))))
+        // A sprite belongs to a custom bot only.
+        assertNull(Frames.parse(lookFrame(avatar = "clawd", sprite = spriteOf(12, 10))))
+        // A custom bot with no sprite is taken, and drawn as plain Clawd.
+        val bare = Frames.parse(lookFrame(avatar = "custom")) as Frame.Look
+        assertNull(bare.look.sprite)
+    }
+
+    @Test
+    fun anItemOutsideClawdsCanvasIsRefused() {
+        // The head, from the body's top-left: columns -2..25, rows -6..14.
+        assertNotNull(Frames.parse(lookFrame(item("head", listOf("aa"), -2, -6))))
+        assertNull(Frames.parse(lookFrame(item("head", listOf("aa"), -2, -7))))
+        assertNull(Frames.parse(lookFrame(item("head", listOf("aa"), -3, 0))))
+        assertNull(Frames.parse(lookFrame(item("head", listOf("aa"), 25, 0))))
+        // The hand, from the right arm's top-left (21, 2 raised, 21, 6 lowered).
+        assertNotNull(Frames.parse(lookFrame(item("hand", listOf("aaa", "aaa", "aaa"), 2, 6))))
+        assertNull(Frames.parse(lookFrame(item("hand", listOf("aaa", "aaa", "aaa"), 3, 6))))
+        assertNull(Frames.parse(lookFrame(item("hand", listOf("aaa", "aaa", "aaa"), 2, 7))))
+        assertNull(Frames.parse(lookFrame(item("hand", listOf("aa"), 0, -9))))
+        // The feet, from each leg's top-left (4, 7, 15, 18; row 12).
+        assertNotNull(Frames.parse(lookFrame(item("feet", listOf("aa", "aa"), -6, 1))))
+        assertNull(Frames.parse(lookFrame(item("feet", listOf("aa", "aa"), -7, 1))))
+        assertNull(Frames.parse(lookFrame(item("feet", listOf("aa", "aa"), 0, 2))))
+        assertNull(Frames.parse(lookFrame(item("feet", listOf("aa", "aa"), 7, 1))))
+    }
+
+    @Test
+    fun aLookIsTheSameAfterWritingAndReadingIt() {
+        val cap = Frames.parse(File(examples, "valid/look.json").readText()) as Frame.Look
+        assertEquals(1, cap.look.worn.size)
+        assertEquals(-3, cap.look.worn[0].atY)
+        assertEquals(0xFFD77757.toInt(), cap.look.skin)
+        assertEquals(cap, Frames.parse(Frames.encode(cap)))
+        val bot = Frames.parse(lookFrame(avatar = "custom", sprite = spriteOf(12, 10))) as Frame.Look
+        assertEquals(bot, Frames.parse(Frames.encode(bot)))
+    }
+
     @Test
     fun theWordListHas256DistinctWords() {
         assertEquals(256, Words.LIST.size)

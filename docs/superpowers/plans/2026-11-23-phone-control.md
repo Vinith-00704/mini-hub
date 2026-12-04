@@ -26,7 +26,7 @@ when Nothing's Glyph kit is present, the Glyph patterns while Mini works.
   link frames carry the mirror's pictures (kept in memory only); the phone's refusal names its switch.
 - **The dashboard**: the phone's page gets its actions and a mirror view, the Inbox gets **Reply through the phone**,
   the approval card shows a phone send in full, and the `phone-actions` tile joins Phase 4's gallery.
-- **The Mini Bot plugin** (0.10.0, on top of Phase 4's 0.9.0): `phone_look`, `phone_act`, `phone_set`, `phone_send`
+- **The Mini Bot plugin** (0.10.0, on top of 0.9.1 (the Mini alive side job)): `phone_look`, `phone_act`, `phone_set`, `phone_send`
   on the phone, served through the same hands endpoint, a picture passed on as an image, control ended when Mini's
   turn ends, and the phone's instructions updated.
 
@@ -84,6 +84,7 @@ floating bot, The hands endpoint, Approvals on the phone, Fitting the Nothing Ph
 
 ## Global Constraints
 
+- This side job raised the runtime's `VERSION` to 9; this plan's raise makes it 10.
 - **The owner commits.** No task runs `git commit`, `push`, `stash`, `reset`, `checkout -- …` or anything that changes
   git's index, refs or history, in `F:\mini-hub` or `F:\claude mini-bot`. The plugin's version is raised in the same
   piece of work as its code.
@@ -666,7 +667,7 @@ MiniAssistSession.kt, MiniRecognizer.kt, Glyph.kt}`, `voice/AskActivity.kt`, `re
 widget_ask.xml, widget_today.xml, widget_bot.xml}`, `res/layout/{widget_ask.xml, widget_today.xml, widget_bot.xml}`;
 modify `AndroidManifest.xml`, `MainActivity.kt` (the tile's preferences intent, shortcut actions), `MiniService.kt` (tell
 widgets and Glyph of state changes), `ui/SettingsScreen.kt` (the Nothing card), `android/app/build.gradle.kts` (the
-optional AAR; `versionCode = 6`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
+optional AAR; `versionCode = 7`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
 `docs/08-android-app.md` (Fitting the Nothing Phone (2a), Voice > Starting it, Packages: `ui` holds Views screens).
 
 **Interfaces — Produces:** `AskActivity.open(context)`; `Widgets.refresh(context)`; `Glyph` with `val present: Boolean`

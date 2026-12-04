@@ -94,8 +94,85 @@ const state = z.object({
   lists: z.object({ mini: z.partialRecord(scopeKey, grantState), pc: z.partialRecord(scopeKey, grantState) }),
 })
 
+// The look of the PC's bot (docs/04 > The link protocol, "look"): what the phone draws as the same crab. The runtime
+// reports it ready-made; the checks below are the same limits as the PC's `checkAddon` and `checkSprite`.
+export const LOOK_LIMITS = { colours: 8, width: 28, height: 21, worn: 5, spriteMin: 8, spriteMax: 24, spriteColours: 16, spriteFrames: 3 } as const
+export const LOOK_SLOTS = ['head', 'eyes', 'neck', 'feet', 'hand'] as const
+export const LOOK_SPRITE_STATES = ['idle', 'blink', 'listening', 'thinking', 'working', 'done', 'error'] as const
+
+export type LookAddon = { id: string; name: string; slot: (typeof LOOK_SLOTS)[number]; palette: Record<string, string>; art: string[]; at: [number, number] }
+export type MiniLook = {
+  avatar: string
+  skin: string
+  sprite?: { width: number; height: number; palette: Record<string, string>; frames: Record<string, string[][]> }
+  worn: LookAddon[]
+}
+
+const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i)
+const paletteKey = z.string().regex(/^[A-Za-z0-9]$/)
+const lookPalette = (max: number) => z.record(paletteKey, hexColour).refine(p => Object.keys(p).length >= 1 && Object.keys(p).length <= max, `a palette has 1 to ${max} colours`)
+
+// Where an add-on may sit on Clawd's canvas (columns -2..25, rows -6..14), counted from the part it is placed on.
+// The same rule is in the plugin's `checkAddon` and in the phone's check.
+const PLACE_ORIGIN = { head: [0, 0, 0, 0], eyes: [0, 0, 0, 0], neck: [0, 0, 0, 0], hand: [21, 2, 21, 6], feet: [4, 12, 18, 12] } as const
+const placedInside = (slot: LookAddon['slot'], w: number, h: number, x: number, y: number): boolean => {
+  const [left, top, right, bottom] = PLACE_ORIGIN[slot]
+  return left + x >= -2 && right + x + w <= 26 && top + y >= -6 && bottom + y + h <= 15
+}
+
+const lookAddon = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+    name: z.string().min(1).max(40),
+    slot: z.enum(LOOK_SLOTS),
+    palette: lookPalette(LOOK_LIMITS.colours),
+    art: z.array(z.string()).min(1).max(LOOK_LIMITS.height),
+    at: z.tuple([z.number().int(), z.number().int()]),
+  })
+  .superRefine((a, ctx) => {
+    const w = a.art[0]?.length ?? 0
+    const rows = a.art.every(r => r.length === w && w >= 1 && w <= LOOK_LIMITS.width)
+    if (!rows) return void ctx.addIssue({ code: 'custom', message: `art rows are all the same length, 1 to ${LOOK_LIMITS.width}`, path: ['art'] })
+    const bad = a.art.join('').split('').find(ch => ch !== '.' && !(ch in a.palette))
+    if (bad) return void ctx.addIssue({ code: 'custom', message: `art uses "${bad}", which is not in the palette`, path: ['art'] })
+    if (!a.art.some(r => /[^.]/.test(r))) return void ctx.addIssue({ code: 'custom', message: 'art has no filled cell', path: ['art'] })
+    if (!placedInside(a.slot, w, a.art.length, a.at[0], a.at[1])) ctx.addIssue({ code: 'custom', message: `the ${a.slot} item sits outside the canvas`, path: ['at'] })
+  })
+
+const lookSprite = z
+  .object({
+    width: z.number().int().min(LOOK_LIMITS.spriteMin).max(LOOK_LIMITS.spriteMax),
+    height: z.number().int().min(LOOK_LIMITS.spriteMin).max(LOOK_LIMITS.spriteMax),
+    palette: lookPalette(LOOK_LIMITS.spriteColours),
+    frames: z.partialRecord(z.enum(LOOK_SPRITE_STATES), z.array(z.array(z.string()).min(1)).min(1).max(LOOK_LIMITS.spriteFrames)),
+  })
+  .superRefine((s, ctx) => {
+    if (!s.frames.idle) return void ctx.addIssue({ code: 'custom', message: 'frames needs "idle"', path: ['frames'] })
+    for (const [state, pictures] of Object.entries(s.frames))
+      for (const picture of pictures ?? []) {
+        const fits = picture.length === s.height && picture.every(r => r.length === s.width && [...r].every(ch => ch === '.' || ch in s.palette))
+        if (!fits) return void ctx.addIssue({ code: 'custom', message: `a picture of "${state}" is not ${s.width} by ${s.height} in the palette`, path: ['frames', state] })
+      }
+  })
+
+export const miniLook: z.ZodType<MiniLook> = z
+  .object({
+    avatar: z.string().min(1).max(20),
+    skin: hexColour,
+    sprite: lookSprite.optional(),
+    worn: z.array(lookAddon).max(LOOK_LIMITS.worn),
+  })
+  .superRefine((l, ctx) => {
+    if (new Set(l.worn.map(a => a.slot)).size !== l.worn.length) ctx.addIssue({ code: 'custom', message: 'one item to a slot', path: ['worn'] })
+    if (l.avatar !== 'clawd' && l.worn.length > 0) ctx.addIssue({ code: 'custom', message: 'only the crab wears add-ons', path: ['worn'] })
+    if (l.sprite && l.avatar !== 'custom') ctx.addIssue({ code: 'custom', message: 'only a custom bot has a sprite', path: ['sprite'] })
+  }) as z.ZodType<MiniLook>
+
+// Hub to phone, optional: on each connection and whenever the look's content changes. An older app ignores it.
+const look = z.object({ t: z.literal('look'), look: miniLook })
+
 export const linkFrame = z.discriminatedUnion('t', [
-  hello, welcome, refused, pair, pairNonce, pairReveal, paired, events, ack, gap, cmd, waiting, result, stop, stopRequest, ping, pong, settings, state,
+  hello, welcome, refused, pair, pairNonce, pairReveal, paired, events, ack, gap, cmd, waiting, result, stop, stopRequest, ping, pong, settings, state, look,
 ])
 
 export type LinkFrame = z.infer<typeof linkFrame>

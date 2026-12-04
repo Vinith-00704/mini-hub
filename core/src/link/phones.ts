@@ -4,7 +4,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { SCOPES, type ScopeId } from '@minihub/protocol'
-import type { FrameOf, LinkFrame } from '@minihub/protocol/link'
+import type { FrameOf, LinkFrame, MiniLook } from '@minihub/protocol/link'
 import type { DeviceStore } from '../connectors/registry.ts'
 import type { Logger } from '../connectors/types.ts'
 import type { Events } from '../events.ts'
@@ -33,6 +33,8 @@ type Deps = {
   now: () => number
   /** The phone asked for "Stop on my PC too". */
   onStopRequest: () => Promise<void>
+  /** The look of the PC's bot, or null when the runtime gives none (an older one). Nothing is sent without it. */
+  look?: () => MiniLook | null
   options?: PhoneOptions
 }
 
@@ -40,6 +42,7 @@ export class Phones {
   #d: Deps
   #pending = new Map<string, Pending>()
   #sentCollect = new Map<string, string>()
+  #sentLook = new Map<string, string>()
 
   constructor(d: Deps) {
     this.#d = d
@@ -99,7 +102,19 @@ export class Phones {
   forget(deviceId: string): void {
     this.#d.db.prepare('DELETE FROM sync_state WHERE device_id = ?').run(deviceId)
     this.#sentCollect.delete(deviceId)
+    this.#sentLook.delete(deviceId)
     for (const [id, p] of this.#pending) if (p.deviceId === deviceId) this.#settle(id, p => p.reject(new ApiFailure(409, 'offline', 'The phone was removed.')))
+  }
+
+  /** The bot's look changed: every linked phone that has not been given this one is sent it. Never on every poll. */
+  pushLook(): void {
+    const look = this.#d.look?.() ?? null
+    if (!look) return
+    const json = JSON.stringify(look)
+    for (const d of this.#d.devices.list()) {
+      if (d.connectorId !== 'android' || !this.#d.link.connected(d.id) || this.#sentLook.get(d.id) === json) continue
+      if (this.#d.link.send(d.id, { t: 'look', look })) this.#sentLook.set(d.id, json)
+    }
   }
 
   dispose(): void {
@@ -114,10 +129,13 @@ export class Phones {
     const collect = this.collectFor(deviceId)
     this.#sentCollect.set(deviceId, JSON.stringify(collect))
     this.#d.link.send(deviceId, { t: 'welcome', v: 1, ackSeq: this.lastSeq(deviceId), time: this.#d.now(), collect, settingsRev: this.#rev(deviceId) })
+    const look = this.#d.look?.() ?? null
+    if (look && this.#d.link.send(deviceId, { t: 'look', look })) this.#sentLook.set(deviceId, JSON.stringify(look))
     this.#d.devices.setState(deviceId, { online: true, appVersion: hello.appVersion })
   }
 
   #gone(deviceId: string): void {
+    this.#sentLook.delete(deviceId)
     if (this.#d.devices.get(deviceId)) this.#d.devices.setState(deviceId, { online: false })
     for (const [id, p] of this.#pending) if (p.deviceId === deviceId) this.#settle(id, p => p.reject(new ApiFailure(409, 'offline', 'The phone went away before it answered.')))
   }

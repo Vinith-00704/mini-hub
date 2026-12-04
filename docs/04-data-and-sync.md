@@ -314,6 +314,26 @@ phone  -> { t:"state", battery, charging, network, brain:"ok"|"asleep"|"broken",
 value is the first thing missing, in the order `permission` (Android's permission), `notification-access`, `apps`
 (no app ticked in "Apps to include"). The dashboard shows it so the owner knows what to do on the phone.
 
+### The look (optional)
+
+```
+hub -> { t:"look", look:{ avatar, skin, sprite?, worn:[ { id, name, slot, palette, art, at } ] } }
+```
+
+The look is how the PC's Mini looks right now, ready-made by the bot's runtime (`state.look`), so the phone can draw
+the same crab. The hub sends it right after `welcome` on each connection and again whenever its content differs from
+what it last sent to that phone, never on every poll of the bot. With a runtime that reports no look, or one that
+does not check out, the hub sends nothing and the phone keeps the last good one (plain Clawd before the first).
+A phone from before this frame ignores it, and an older hub never sends it. The phone never sends a `look`; the hub
+ignores one.
+
+The limits are the PC's: an add-on has 1 to 8 colours (one letter or digit each, `#rrggbb`), art of 1 to 21 rows of
+the same length (1 to 28), only palette keys and `.`, at least one filled cell, and a place inside Clawd's canvas
+(columns -2 to 25, rows -6 to 14, counted from the part it sits on); at most one item per slot (`head`, `eyes`,
+`neck`, `feet`, `hand`), and `worn` is empty unless `avatar` is `clawd`. A `sprite` appears only for `custom`: 8 to 24
+cells each way, up to 16 colours, a picture for `idle` and optionally `blink`, `listening`, `thinking`, `working`,
+`done`, `error` (1 to 3 pictures each). Whether motion is reduced is the phone's own setting and is not in the frame.
+
 ### Finding the hub
 
 - The core announces `_minihub._tcp` on the home network with its name and port. The phone app looks for it when

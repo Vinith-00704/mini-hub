@@ -61,6 +61,7 @@ class MiniService : Service(), Overlay.Actions {
     private var unlistenRecord: (() -> Unit)? = null
     private var unlistenApprovals: (() -> Unit)? = null
     private var unlistenTalk: (() -> Unit)? = null
+    private var unlistenLook: (() -> Unit)? = null
     private val onStopFromPc: () -> Unit = { main.post { stopFromPc() } }
 
     // A prompt of ours is being followed, a state check is out, and the runtime's questions the owner has just answered
@@ -90,6 +91,9 @@ class MiniService : Service(), Overlay.Actions {
         alive = true
         app.minihub.phone.ui.look.Look.apply(this)
         overlay = Overlay(this, this)
+        // The PC bot's look as the hub last sent it (plain Clawd before the first); a new one reaches the bot on the main thread.
+        overlay.setLook(phone.looks.load())
+        unlistenLook = phone.looks.onChange { look -> main.post { overlay.setLook(look) } }
         approvalCard = ApprovalCard(this)
         speaker = Speaker(this, SharedPrefs(this, "voice"))
         keeper = BrainKeeper(this, phone, SharedPrefs(this, "brain"), ::brainChanged)
@@ -524,6 +528,7 @@ class MiniService : Service(), Overlay.Actions {
         unlistenRecord?.invoke()
         unlistenApprovals?.invoke()
         unlistenTalk?.invoke()
+        unlistenLook?.invoke()
         runCatching { unregisterReceiver(screenChanged) }
         phone.collectors.stop()
         // A question still waiting keeps its notification; its deadline answers no.

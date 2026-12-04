@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { NewEvent } from '@minihub/protocol'
+import { miniLook, type MiniLook } from '@minihub/protocol/link'
 import type { Connector, Ctx } from './types.ts'
 
 export const DEFAULT_ACCENT = '#d77757'
@@ -35,6 +36,8 @@ export type MiniState = {
   card?: { kind: string; text: string }
   permissions?: Record<string, boolean>
   assistant?: { status?: string }
+  /** The bot's ready-made look, passed on to a paired phone. Absent from an older runtime or when it does not check out. */
+  look?: MiniLook
   error?: string
 }
 
@@ -154,6 +157,9 @@ export function miniConnector(opts: Options): Connector & MiniLink {
     if (raw.activity?.detail) next.detail = String(raw.activity.detail)
     if (raw.card) next.card = { kind: String(raw.card.kind), text: String(raw.card.text ?? '') }
     if (raw.assistant?.status) next.assistant = { status: String(raw.assistant.status) }
+    // An older runtime has no look, and one that does not check out is left out: the phone keeps its last good one.
+    const look = miniLook.safeParse(raw.look)
+    if (look.success) next.look = look.data
     const preview = raw.activity?.preview
     const previewId = preview && typeof preview.id === 'string' ? (preview.id as string) : null
     if (previewId) {

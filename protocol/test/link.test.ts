@@ -22,7 +22,7 @@ describe('link frames', () => {
 
   test('every kind of frame has a valid example', () => {
     const kinds = new Set(read('valid').map(e => (e.value as { t: string }).t))
-    for (const t of ['hello', 'welcome', 'refused', 'pair', 'pair-nonce', 'pair-reveal', 'paired', 'events', 'ack', 'gap', 'cmd', 'waiting', 'result', 'stop', 'stop-request', 'ping', 'pong', 'settings', 'state'])
+    for (const t of ['hello', 'welcome', 'refused', 'pair', 'pair-nonce', 'pair-reveal', 'paired', 'events', 'ack', 'gap', 'cmd', 'waiting', 'result', 'stop', 'stop-request', 'ping', 'pong', 'settings', 'state', 'look'])
       expect(kinds.has(t), t).toBe(true)
   })
 

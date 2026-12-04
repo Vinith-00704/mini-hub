@@ -25,6 +25,7 @@ import app.minihub.phone.link.HubLink
 import app.minihub.phone.link.HubStore
 import app.minihub.phone.link.Runner
 import app.minihub.phone.link.ThisPhone
+import app.minihub.phone.overlay.LookStore
 import java.util.Calendar
 import java.util.concurrent.CopyOnWriteArrayList
 import org.json.JSONObject
@@ -41,6 +42,8 @@ class Phone private constructor(context: Context) {
     val record = Record(db, switches)
     val audit = Audit(db)
     val hubs = HubStore(app)
+    /** How the PC's bot looks, as the hub last sent it ("mini-look"; the app's own theme is "look"). */
+    val looks = LookStore(SharedPrefs(app, "mini-look"))
     val appVersion: String = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "0"
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
     /** What must end when Mini is stopped: the hands' open tickets. */
@@ -140,7 +143,7 @@ class Phone private constructor(context: Context) {
         }
     }
 
-    val link: HubLink = HubLink(app, hubs, record, switches, audit, prefs, { commands }, ::stateFrame, appVersion)
+    val link: HubLink = HubLink(app, hubs, record, switches, audit, prefs, { commands }, ::stateFrame, appVersion, onLook = { looks.save(it) })
 
     /** The judge of every tool call Mini's session makes on this phone. */
     val gate = MiniGate(switches, audit, record, { stopped })

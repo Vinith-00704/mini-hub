@@ -64,9 +64,16 @@ Not asked for: location (until a later phase, if the owner wants it), storage, t
 
 ## The floating bot
 
-- A small always-on-top window showing the active bot, drawn from the same pixel-art data as on the PC
-  (`sprite`: a palette and frames for idle, blink, listening, thinking, working, done, error). The bot's profile
-  comes from the hub at sync, so a bot designed on the PC appears on the phone. A default sprite ships in the app.
+- A small always-on-top window showing the PC's bot. By default it is **Clawd**, Claude Code's crab, drawn from the
+  same grid and the same parts as the PC bot, in the same poses, **with no disc behind it**: the crab stands on its own
+  small shadow. The hub sends the bot's **look** over the link (`look`, docs/04), the phone checks it with the PC's
+  limits, keeps the last good one in the app's private storage, and wears what the PC's bot wears (a cap, glasses, a
+  scarf, boots, a mug). Before the first sync, or with no hub, it is plain Clawd. A bot that has its own sprite
+  (`sprite`: a palette and frames for idle, blink, listening, thinking, working) is drawn from those pictures; the
+  older characters (blob, robot, cat, ghost, bunny) are drawn as the crab in that bot's colour. A cell is a whole
+  number of the screen's own pixels (the largest that fits 64 dp), never blurred or stretched. **The bot does not move
+  about on the phone**: no walking, no speech bubbles, no clips and no reactions to the PC. The phone's "remove
+  animations" setting stops all motion.
 - **Tap**: the panel opens beside it: the last reply, a text box, **Talk** (the Talk sheet, under Voice), and
   three small buttons: **Hide**, **Stop**, **Open app**. A tap on the bot also stops Mini speaking.
 - **Long-press and drag**: move it. It snaps to the nearest edge and remembers where. Dragging it onto the "x"
@@ -80,11 +87,14 @@ Not asked for: location (until a later phase, if the owner wants it), storage, t
   goes on unless the owner also turns collecting off.
 - The bot hides itself automatically over apps on a list the owner keeps (banking, payments), and the
   accessibility service does nothing in those apps.
-- States shown by the sprite and a small label under it ("listening", "thinking", "working", "needs you", "asleep";
-  nothing while it rests): resting, listening, thinking, working, **needs you** (a question from Mini is waiting: an
-  approval, or a question the runtime put up; it wins over the other states), **asleep** (the brain is not running),
-  **controlling** (with a red edge around the whole screen). The bubble window is 64 × 80 dp: the bot, and the label
-  below it. The bot's state follows the runtime's own report of what Mini is doing (`working` and `thinking`).
+- States shown by the pose and a small outlined tag under the crab ("listening" in red, "needs you" in the accent,
+  "thinking", "working", "asleep"; nothing while it rests): resting (it blinks and glances), listening (arms up),
+  thinking (the eyes look around), working (the feet alternate and the right arm goes up and down), **needs you** (arms
+  up; a question from Mini is waiting: an approval, or a question the runtime put up; it wins over the other states),
+  **asleep** (the brain is not running: eyes closed, dimmed), **controlling** (with a red edge around the whole
+  screen). The bubble window is 64 dp wide and as tall as the crab, the room a hat needs above it, and the tag need.
+  The Talk sheet stays the only place the microphone opens. The bot's state follows the runtime's own report of what
+  Mini is doing (`working` and `thinking`).
 - **Questions from the runtime** (a routine that runs a prompt, a bot preview) show in the panel as the question's
   text with one button per option, the main one first. A tap goes to the runtime; a question that is no longer open
   (it ran out, or was answered elsewhere) just goes away. The bot shows "needs you" while one is open. A bot preview
@@ -381,7 +391,7 @@ The phone's own approvals (`03`): asked when Mini on the phone wants something w
 `important`, and when a command from the PC arrives for something whose "From my PC" switch says ask. The card
 says who is asking ("Mini" or "Your PC").
 
-A card over whatever is on screen, at the top, with the bot asking: "<who> is asking" ("Mini" or "Your PC"), the
+A card over whatever is on screen, at the top, with the bot asking (the same crab, in the look the hub last sent, arms up): "<who> is asking" ("Mini" or "Your PC"), the
 question in plain words with the exact details, a countdown ("No answer in 1:52 means no."), **Yes** and **No**,
 and "1 more waiting" when others are queued. One card shows at a time, the oldest first; the next comes when it is
 answered or runs out. The card shows whether or not the bot is hidden (Hide removes the bot, not a question), and

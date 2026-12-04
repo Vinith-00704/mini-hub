@@ -10,6 +10,7 @@ import app.minihub.phone.consent.Audit
 import app.minihub.phone.consent.Prefs
 import app.minihub.phone.consent.Switches
 import app.minihub.phone.data.Record
+import app.minihub.phone.overlay.MiniLook
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -44,6 +45,8 @@ class HubLink(
     /** The phone's state frame, built fresh each time. */
     private val state: () -> Frame.State,
     private val appVersion: String,
+    /** The PC bot's look, when the hub sends one (already checked); the last good one is kept by the caller. */
+    private val onLook: (MiniLook) -> Unit = {},
 ) {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     private val nsd = Discovery(context)
@@ -226,6 +229,7 @@ class HubLink(
                     // phone has, so the hub's copy always follows it (docs/04 > Whose switches win).
                     if (!switches.applyFromHub(f.collect, f.rev)) webSocket.send(Frames.encode(state()))
                 }
+                is Frame.Look -> onLook(f.look)
                 is Frame.Cmd -> commands().handle(f) { out -> onLink { webSocket.send(Frames.encode(out)) } }
                 Frame.Stop -> commands().stop { stopFromPc.forEach { it() } }
                 is Frame.Ping -> webSocket.send(Frames.encode(Frame.Pong(f.time)))

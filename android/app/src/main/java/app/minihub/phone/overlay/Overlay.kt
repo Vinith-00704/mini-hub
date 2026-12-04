@@ -53,8 +53,9 @@ class Overlay(private val context: Context, private val actions: Actions) {
     private fun dp(v: Int) = (v * density).toInt()
 
     val sprite = SpriteView(context)
+    // 64 dp wide; as tall as the crab and its tag need (more with a hat on): see setLook.
     private val bubbleParams = WindowManager.LayoutParams(
-        dp(64), dp(80),
+        dp(64), sprite.wantedHeight(dp(64)),
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
@@ -216,6 +217,19 @@ class Overlay(private val context: Context, private val actions: Actions) {
     fun clearAnnouncement() {
         announcement = null
         status.text = statusText
+    }
+
+    /**
+     * How the PC's bot looks (null: plain Clawd). The bubble grows or shrinks to what is worn, upward, so the crab
+     * itself stays where it stands.
+     */
+    fun setLook(look: MiniLook?) {
+        sprite.look = look
+        val want = sprite.wantedHeight(bubbleParams.width)
+        if (want == bubbleParams.height) return
+        bubbleParams.y = (bubbleParams.y - (want - bubbleParams.height)).coerceAtLeast(0)
+        bubbleParams.height = want
+        if (bubbleShown) wm.updateViewLayout(sprite, bubbleParams)
     }
 
     /** The small word under the bot, or nothing. */
