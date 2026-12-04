@@ -133,13 +133,17 @@ end_if_stopped
 command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock && WOKE=1
 
 # 6. The runtime, always fresh, with this start's keys. Mini's "mini" tmux session is not touched here.
+# No "exec" before node: the runtime's input, output and errors all point away from the pane's terminal, so with exec
+# nothing would hold that terminal open, and tmux (3.8 at least) takes the pane as finished and hangs it up, which ends
+# the runtime at once with nothing in its log. The shell stays as the pane's process and holds the terminal; closing the
+# session (Mini's stop) still hangs up both.
 tmux -L "$TMUX_SOCKET" kill-session -t rt 2>/dev/null
 rm -f "$HOME_DIR/runtime.json"
 FIFO="$MINI/tmp/keys.$$"
 rm -f "$FIFO"
 mkfifo -m 600 "$FIFO" || { FIFO=""; fail "Mini's runtime could not be given its keys."; }
 tmux -L "$TMUX_SOCKET" new-session -d -s rt \
-  "unset LD_PRELOAD; MINI_BOT_HOME='$HOME_DIR' MINI_BOT_WORK='$WORK' MINI_BOT_OVERLAY=external MINI_BOT_SESSION_SCRIPT='$MINI/session.sh' exec node '$PLUGIN/runtime/server.mjs' --serve <'$FIFO' >'$MINI/runtime.log' 2>&1" ||
+  "unset LD_PRELOAD; MINI_BOT_HOME='$HOME_DIR' MINI_BOT_WORK='$WORK' MINI_BOT_OVERLAY=external MINI_BOT_SESSION_SCRIPT='$MINI/session.sh' node '$PLUGIN/runtime/server.mjs' --serve <'$FIFO' >'$MINI/runtime.log' 2>&1" ||
   fail "Mini's runtime could not be started in tmux."
 STARTED_RT=1
 # The keys reach the runtime only through the fifo, written by the shell itself (a builtin: no process shows them).

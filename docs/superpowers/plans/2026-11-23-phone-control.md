@@ -667,7 +667,7 @@ MiniAssistSession.kt, MiniRecognizer.kt, Glyph.kt}`, `voice/AskActivity.kt`, `re
 widget_ask.xml, widget_today.xml, widget_bot.xml}`, `res/layout/{widget_ask.xml, widget_today.xml, widget_bot.xml}`;
 modify `AndroidManifest.xml`, `MainActivity.kt` (the tile's preferences intent, shortcut actions), `MiniService.kt` (tell
 widgets and Glyph of state changes), `ui/SettingsScreen.kt` (the Nothing card), `android/app/build.gradle.kts` (the
-optional AAR; `versionCode = 7`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
+optional AAR; `versionCode = 8`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
 `docs/08-android-app.md` (Fitting the Nothing Phone (2a), Voice > Starting it, Packages: `ui` holds Views screens).
 
 **Interfaces — Produces:** `AskActivity.open(context)`; `Widgets.refresh(context)`; `Glyph` with `val present: Boolean`

@@ -105,10 +105,19 @@ class HomeScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
             into.addView(ask, k.gap(if (i == 0) 0 else 12))
         }
         val on = MiniService.running && phone.brain == "ok"
+        // While the service runs and the brain is not on, the brain's own state says why (the Brain screen's words):
+        // resting in "Start when asked", asleep with its reason, needing the owner, or really starting.
+        val brain = phone.brainState
         val botTag = when {
             phone.stopped -> lookTag(a, "Stopped", TagTone.Danger, pill = true)
             on -> lookTag(a, "● On", TagTone.Ok, pill = true)
-            MiniService.running -> lookTag(a, "Starting", TagTone.Warn, pill = true)
+            MiniService.running -> when (brain) {
+                BrainState.Resting -> lookTag(a, "Resting", TagTone.Muted, pill = true)
+                is BrainState.NeedsYou -> lookTag(a, "Needs you", TagTone.Warn, pill = true)
+                is BrainState.Asleep -> lookTag(a, "Asleep", TagTone.Danger, pill = true)
+                is BrainState.Broken -> lookTag(a, "Broken", TagTone.Danger, pill = true)
+                else -> lookTag(a, "Starting", TagTone.Warn, pill = true)
+            }
             else -> lookTag(a, "Off", TagTone.Muted, pill = true)
         }
         val bot = k.card("Mini · this phone", botTag)
@@ -123,14 +132,20 @@ class HomeScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
             phone.stoppedBy == "pc" -> "Stopped from your PC" to "Mini on this phone is stopped. Start Mini to resume here."
             phone.stopped -> "Mini is stopped" to "Start Mini to resume."
             on -> "Mini is on" to "Tap the bot to talk, or ask here."
-            MiniService.running -> "Mini is starting" to "Mini's Claude Code is starting in Termux."
+            MiniService.running -> when (brain) {
+                BrainState.Resting -> "Mini is resting" to BrainKeeper.RESTING
+                is BrainState.NeedsYou -> "Mini needs you" to brain.note
+                is BrainState.Asleep -> "Mini is asleep" to brain.reason
+                is BrainState.Broken -> "Mini needs a repair" to brain.reason
+                else -> "Mini is starting" to "Mini's Claude Code is starting in Termux."
+            }
             else -> "Mini is off" to "Start Mini to talk to it."
         }
         words.addView(k.label(head, 16f, Tone.INK))
         words.addView(k.muted(sub, 12.5f), k.gap(3))
         top.addView(words, k.fill().apply { marginStart = k.dp(12) })
         bot.addView(top)
-        if (MiniService.running && !on) bot.addView(MunchView(a), k.gap(12))
+        if (MiniService.running && !on && brain is BrainState.Starting) bot.addView(MunchView(a), k.gap(12))
         val ready = Termux.isInstalled(a) && Termux.hasPermission(a) && Settings.canDrawOverlays(a)
         if (on) {
             val ask = field("ask mini…").apply { imeOptions = EditorInfo.IME_ACTION_SEND; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
