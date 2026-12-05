@@ -14,7 +14,9 @@ These come from the owner. A change that breaks one is wrong even if it works.
    If a check stops you from doing this, the check is right. Do not look for a way round.
 3. **One brain.** Mini is always a real Claude Code session: Mini's own session on the PC, Claude Code in Termux
    on the phone. Do not add a second assistant, a separate model call path, or an API key path, unless the owner
-   asks for it in `docs/11-open-decisions.md`.
+   asks for it in `docs/11-open-decisions.md`. One exception, asked for by the owner on 2026-12-05: Google's
+   Gemini may do **talking only** (chat and real-time voice) inside the Mini Bot, and every real request is
+   handed to Mini's own Claude session. See `docs/09-mini-bot-changes.md` and `docs/03-security-and-permissions.md`.
 4. **Local first.** Data stays on the owner's devices. The hub listens on the home network only for paired
    devices, over an encrypted link. Nothing is exposed to the internet except the one Alexa route, and only if
    the owner turns it on. The dashboard loads nothing from the internet: no fonts, scripts or analytics.
@@ -28,7 +30,9 @@ These come from the owner. A change that breaks one is wrong even if it works.
 
 ## How to work here
 
-- **The owner commits and pushes.** Never commit or push unless they ask.
+- **The owner pushes.** Never push unless they ask. Never commit unless they ask, except in a build they have
+  allowed local commits for (since 2026-12-05): then only the controller commits, one local commit per finished
+  task naming the version and the feature, and builders never touch git.
 - **One phase at a time.** `docs/10-build-plan.md` gives the order. Before a phase, write its step-by-step plan
   and have the owner approve it. Run the trials in Phase 0 before anything that depends on them.
 - **Test against scratch data.** Tests set `MINI_HUB_HOME` (and `MINI_BOT_HOME` for the bot's runtime) to a

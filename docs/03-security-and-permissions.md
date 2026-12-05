@@ -258,6 +258,28 @@ the only way to the phone.
 Logs never contain a secret, a message body, a mail body, or a full phone number or address: the logger redacts
 by field name, and tests check it.
 
+## Gemini for talking only
+
+Set 2026-12-05, for the Mini Bot plugin's voice and chat (the design is
+`superpowers/specs/2026-12-05-gemini-voice-and-helpers-design.md`). It changes the "one brain, no API key path" rule
+for talking only, and for nothing else.
+
+- **What Gemini may do:** chat and a real-time spoken talk, and hand a request to Mini's own Claude Code session.
+  It never touches files, apps, the screen, browsing or messages. Its only tools are `ask_claude` (which takes no
+  text from Gemini: the runtime sends Claude the owner's own words) and a few of Mini's own small helpers
+  (to-dos, calendar, focus, a reminder, undo). Claude Code stays the only thing that acts on the PC, under its own
+  permissions.
+- **What reaches Google:** typed messages only while Quick chat is on (off until the owner turns it on with consent),
+  and never a message that starts with "Claude,"; speech only while Talk live is on, with the microphone mark shown.
+- **What never reaches Google:** Claude's answers, to-do text, event titles, attendees and descriptions, the
+  calendar link, the key, the voiceprint, files, screenshots, attachments and slash commands.
+- **The key and the other secrets:** the Gemini key, the calendar's private link and the voiceprint are kept only as
+  files encrypted for the current Windows user, in the bot's data folder (`%APPDATA%\ClaudeMiniBot`), outside every
+  repository. They are never in settings (which are synced into sessions), state, logs, notices, error text, git or
+  Claude's context. The key is given once, in the bot's Customize window, never in a chat or a command. Voice
+  gets a short-lived token, not the key, where Gemini allows it.
+- **The phone** is not part of this: the plugin leaves these parts off there.
+
 ## The network
 
 - The local API binds to `127.0.0.1` only.

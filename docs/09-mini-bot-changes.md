@@ -185,6 +185,24 @@ started at the bot, has neither.
 | A | Mini using the hub's data on the PC | 4 |
 | E | Talking to Mini through the Echo Dot | 6 |
 
+## Gemini for talking only
+
+Plugin 0.9.2 (runtime version 10) lets Google's Gemini do the talking, and only the talking, as designed in
+`superpowers/specs/2026-12-05-gemini-voice-and-helpers-design.md`. It is the plugin's change, not the hub's: the hub
+and the phone app are not touched, and the new routes are PC-only.
+
+What reaches Google, and nothing else:
+- what the owner types in the bot, only while **Quick chat** is on (off by default, behind its own consent), and never
+  a message that starts with "Claude,";
+- what the owner says, only while **Talk live** is on, with the microphone mark showing the whole time.
+
+What never reaches Google: Claude's answers, to-do text, event titles, attendees and descriptions, the calendar link,
+the key, the voiceprint, files, screenshots, attachments and slash commands.
+
+Anything real goes to Mini's own Claude Code session in the owner's own words, and runs under its permissions as
+before. The key, the calendar link and the voiceprint are kept only as Windows-encrypted files in the runtime's data
+folder (`03`, "Gemini for talking only"). On the phone the runtime leaves all of it off.
+
 ## Risks specific to these changes
 
 - **The plugin's mod system on Android is untested.** If the hooks do not load in Claude Code under Termux, the
