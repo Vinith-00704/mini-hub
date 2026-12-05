@@ -26,7 +26,7 @@ when Nothing's Glyph kit is present, the Glyph patterns while Mini works.
   link frames carry the mirror's pictures (kept in memory only); the phone's refusal names its switch.
 - **The dashboard**: the phone's page gets its actions and a mirror view, the Inbox gets **Reply through the phone**,
   the approval card shows a phone send in full, and the `phone-actions` tile joins Phase 4's gallery.
-- **The Mini Bot plugin** (0.10.0, on top of 0.9.1 (the Mini alive side job)): `phone_look`, `phone_act`, `phone_set`, `phone_send`
+- **The Mini Bot plugin** (0.10.0, on top of 0.9.2 (the Mini alive and the Gemini voice and helpers side jobs)): `phone_look`, `phone_act`, `phone_set`, `phone_send`
   on the phone, served through the same hands endpoint, a picture passed on as an image, control ended when Mini's
   turn ends, and the phone's instructions updated.
 
@@ -84,7 +84,8 @@ floating bot, The hands endpoint, Approvals on the phone, Fitting the Nothing Ph
 
 ## Global Constraints
 
-- This side job raised the runtime's `VERSION` to 9; this plan's raise makes it 10.
+- Two side jobs raised the runtime's `VERSION` (Mini alive to 9, then Gemini voice and helpers to 10, with the
+  settings `version` at 6); this plan's raise makes it 11.
 - **The owner commits.** No task runs `git commit`, `push`, `stash`, `reset`, `checkout -- …` or anything that changes
   git's index, refs or history, in `F:\mini-hub` or `F:\claude mini-bot`. The plugin's version is raised in the same
   piece of work as its code.
@@ -265,7 +266,7 @@ floating bot, The hands endpoint, Approvals on the phone, Fitting the Nothing Ph
    audit row, `mini_action`, notification or the hub's database (all tasks).
 6. **RF6 Works without the extras:** without the Glyph AAR, on a phone that is not a Nothing, with the service off, with
    "Display over other apps" off: the app builds, runs and says plainly what is missing (Tasks 1, 2, 6).
-7. **RF7 Other platforms unchanged:** the plugin on Windows and on a PC without Mini Hub behaves as 0.9.0 (Task 9).
+7. **RF7 Other platforms unchanged:** the plugin on Windows and on a PC without Mini Hub behaves as 0.9.2 (Task 9).
 
 ---
 
@@ -941,7 +942,7 @@ Behaviour:
   at each turn's end through `POST /v1/control/end`; the instructions row mentions phone control.
 
 Edge cases: an older phone app without the new tools → its `unknown-tool` text reaches Claude; a picture missing its
-`mediaType` → text only; **RF7** on Windows the registered tool list and every hook are as in 0.9.0; `$` only into
+`mediaType` → text only; **RF7** on Windows the registered tool list and every hook are as in 0.9.2; `$` only into
 function declarations.
 
 - [ ] Implement.
@@ -960,7 +961,7 @@ Not a code task beyond fixes found here; the owner is at both devices for the tr
 - [ ] Wait for the owner to commit and push Mini Bot 0.10.0 (the phone fetches it from the public repository); build the
   installer (`export PATH="$HOME/.cargo/bin:$PATH" && cd /f/mini-hub && npm run build:shell`); do not
   install it, the owner does.
-- [ ] With the owner's go-ahead, install the release APK 0.6.0 over 0.5.0: `adb install -r app-release.apk`. Nothing is
+- [ ] With the owner's go-ahead, install the release APK 0.6.0 over the installed 0.5.2 (`versionCode = 7`): `adb install -r app-release.apk`. Nothing is
   typed into the phone; no permission and no accessibility service is granted by `adb`; the Glyph debug setting is not
   touched by the controller.
 - [ ] The owner's steps below, with the owner. Write down what was seen; update `docs/10` > "Results so far" with T5's

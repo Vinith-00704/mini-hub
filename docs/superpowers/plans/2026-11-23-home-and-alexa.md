@@ -25,7 +25,7 @@ me what it found", and the answer waits for that.
   signature and timestamp check, the skill's setup steps, `room` prompts through the `mini` connector, and a
   `tunnel.ts` with two kinds: Tailscale Funnel, opened and closed by the hub only when the owner presses, and "a tunnel
   I run myself". There is also a voice-turn window in the core.
-- **The Mini Bot** (`F:\claude mini-bot`, plugin **0.11.0**, on top of Phase 5's 0.10.0): change E of `docs/09`. The
+- **The Mini Bot** (`F:\claude mini-bot`, plugin **0.11.0**, on top of Phase 5's 0.10.0, which is on top of 0.9.2): change E of `docs/09`. The
   runtime accepts `source: "room"` prompts, gives them only to Mini's own session, keeps their replies off the bot's
   panel, and serves those replies to the hub. During a room turn the plugin refuses every tool except `hub_*` and marks
   every `hub_*` call `x-hub-origin: voice`.
@@ -86,7 +86,7 @@ camera rule, A turn started by voice, The network, tests 6 and 11), `docs/06-con
   - It said plainly that `home-room`, `home-device`, `home-scenes`, `voice-requests` and `x-hub-origin: voice` wait for
     this phase.
 - **Phase 5 (plan `2026-11-23-phone-control.md`), finished before this phase:** the phone's actions and `phone-actions`
-  tile, plugin 0.10.0 (Android-only changes; the PC behaves as 0.9.0). This plan touches nothing on the phone.
+  tile, plugin 0.10.0 (Android-only changes; the PC behaves as 0.9.2). This plan touches nothing on the phone.
 - **Mini Bot runtime, today:** `Prompts.enqueue` keeps `source` `voice` or `routine`, else `text`. `claim(bridge)` hands
   the whole queue to `target()`, which may be a terminal session the owner is working in. `POST /v1/activity` carries the
   bot's reply preview `{ id, text, partial }`. The bridge (`hooks/lib/bridge.ts`) knows the prompt that started the
@@ -700,7 +700,7 @@ the list of sources (update minimally); in `F:\mini-hub`: `docs/09-mini-bot-chan
 // runtime/lib/runtime.mjs
 //   POST /v1/prompts { text, source: 'room' }   (token) -> { id, state }; 503 when Mini's own session is not there
 //   POST /v1/prompts/reply { id }               (token) -> { id, text, partial, isError } | 404 { error: 'No such question.' }
-//   VERSION raised by one from what Phase 5 left (expected 11); the hub's ROOM_RUNTIME_VERSION (Task 6) is the new number
+//   VERSION raised by one from what Phase 5 left (expected 12; Phase 5 left 11); the hub's ROOM_RUNTIME_VERSION (Task 6) is the new number
 ```
 ```ts
 // hooks/lib/bridge.ts
