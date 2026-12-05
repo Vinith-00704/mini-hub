@@ -414,6 +414,19 @@ class PermissionsScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
         into.addView(card, k.gap(12))
     }
 
+    /**
+     * Under Controlling the phone, while the service is on: the two Android settings `phone_set` needs, each a button that
+     * only opens Android's own page (the owner allows it there) and only while it is not allowed.
+     */
+    private fun settingsAccess(card: LinearLayout) {
+        val dnd = !a.getSystemService(android.app.NotificationManager::class.java).isNotificationPolicyAccessGranted
+        val brightness = !Settings.System.canWrite(a)
+        if (!dnd && !brightness) return
+        if (dnd) card.addView(k.button("Allow Do Not Disturb access", small = true) { a.openDndAccess() }, k.wrap(top = 8))
+        if (brightness) card.addView(k.button("Allow changing brightness", small = true) { a.openWriteSettings() }, k.wrap(top = 8))
+        card.addView(k.muted("Mini changes these only when you or your PC ask, and the red edge shows.", 12f), k.gap(6))
+    }
+
     override fun build(into: LinearLayout) {
         val s = phone.switches
         into.addView(k.muted("Everything starts off. This phone's switches always win: your PC can only ask.", 14f))
@@ -447,6 +460,7 @@ class PermissionsScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
                 "phone.control" -> {
                     if (!MiniAccess.running) card.addView(k.muted(NEEDS_SERVICE, 12f), k.gap(2))
                     card.addView(k.muted("A red edge shows while Mini is in control. Your touch pauses it; Stop ends it.", 12f), k.gap(2))
+                    if (MiniAccess.running) settingsAccess(card)
                 }
                 "phone.reply" -> card.addView(k.muted("Every send asks you on this phone first, with the exact text.", 12f), k.gap(2))
                 else -> card.addView(k.muted("Mini cannot use this on the phone yet.", 12f), k.gap(2))
@@ -683,7 +697,7 @@ class BrainScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
         )
         val pluginKnown = check != null && check.read
         step(
-            into, "Mini Bot 0.8.0 or later on this phone",
+            into, "Mini Bot 0.10.0 or later on this phone",
             if (pluginKnown) pluginKnowsThePhone(check?.plugin) else null,
             if (termux) "Update Mini Bot" else null,
             if (check == null) tap else if (!check.read) "Mini could not check this. Tap Check Termux again." else "Tap Update Mini Bot to download the latest Mini Bot into Termux. Mini stops while it updates, and starts again if it was on.",

@@ -28,7 +28,9 @@ import app.minihub.phone.ui.look.shadowed
  * [touchOnly] (Yes), it also counts only if a real finger went down and up on the button within the last 500 ms:
  * an accessibility action or a programmatic click has no such touch, so it does nothing. No takes any click.
  * A touch while another app's window covers the button, or any part of this window ([touchOnly]: an overlay that hides
- * the question and leaves Yes showing), does not reach the button and does not count.
+ * the question and leaves Yes showing), does not reach the button and does not count. No click counts within 1,000 ms
+ * after a gesture the accessibility service dispatched ended ([app.minihub.phone.hands.Control.lastGestureEnd]), so a
+ * gesture of Mini's can never pass for the owner's finger.
  */
 class TapGuard(context: Context, private val touchOnly: Boolean, private val armedAt: Long) : FrameLayout(context) {
     private var down = false
@@ -66,6 +68,11 @@ class TapGuard(context: Context, private val touchOnly: Boolean, private val arm
     fun accepts(): Boolean {
         val now = SystemClock.uptimeMillis()
         if (now - armedAt < ARM_MS) return false
+        // A gesture Mini dispatched is never the owner's finger (the plan's "Never on Mini's own approval cards").
+        if (now - Phone.get(context).control.lastGestureEnd < GESTURE_QUIET_MS) {
+            lastUp = 0L
+            return false
+        }
         if (!touchOnly) return true
         val touched = lastUp != 0L && now - lastUp <= TOUCH_MS
         lastUp = 0L
@@ -83,6 +90,7 @@ class TapGuard(context: Context, private val touchOnly: Boolean, private val arm
     companion object {
         const val ARM_MS = 600L
         const val TOUCH_MS = 500L
+        const val GESTURE_QUIET_MS = 1000L
         private const val COVERED_NOTE_MS = 3000L
         private const val COVERED = "Another app's window covers this question, so the tap did not count. Close it and tap again."
         private var lastCoveredNote = 0L

@@ -21,6 +21,10 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <!-- Names for SMS senders, used only on the phone. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Do Not Disturb and the ringer, and the brightness, for phone_set: each only after the owner allows it in Android's
+         own settings from the Permissions screen, and only when the owner or the PC asks, with the red edge showing. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
     <queries>
         <package android:name="com.termux" />

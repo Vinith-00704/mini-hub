@@ -32,6 +32,7 @@ import app.minihub.phone.ui.HomeScreen
 import app.minihub.phone.ui.HubScreen
 import app.minihub.phone.ui.Kit
 import app.minihub.phone.ui.PermissionsScreen
+import app.minihub.phone.ui.SettingsScreen
 import app.minihub.phone.ui.RecordScreen
 import app.minihub.phone.ui.Screen
 import app.minihub.phone.ui.Tone
@@ -106,10 +107,12 @@ class MainActivity : Activity() {
                 menu.add(0, 1, 0, "Your PC")
                 menu.add(0, 2, 1, "Mini's brain")
                 menu.add(0, 3, 2, "Look")
+                menu.add(0, 4, 3, "Settings")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> open("hub")
                         2 -> open("brain")
+                        4 -> open("settings")
                         else -> chooseLook()
                     }
                     true
@@ -190,6 +193,7 @@ class MainActivity : Activity() {
                 "permissions" -> PermissionsScreen(this, phone)
                 "apps" -> AppsScreen(this, phone)
                 "never" -> NeverScreen(this, phone)
+                "settings" -> SettingsScreen(this, phone)
                 "hub" -> HubScreen(this, phone)
                 "brain" -> BrainScreen(this, phone)
                 else -> HomeScreen(this, phone)
@@ -299,6 +303,12 @@ class MainActivity : Activity() {
             openSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }
+
+    /** Android's own Do Not Disturb access page: the owner allows Mini there, for `phone_set`. Nothing here allows it. */
+    fun openDndAccess() = openSetting(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+
+    /** Android's "Modify system settings" page for Mini: the owner allows it there, for the brightness. */
+    fun openWriteSettings() = openSetting(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
 
     private fun openSetting(intent: Intent) {
         try {

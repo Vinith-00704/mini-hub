@@ -53,7 +53,7 @@ class Overlay(private val context: Context, private val actions: Actions) {
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
 
-    val sprite = SpriteView(context)
+    val sprite = SpriteView(context).apply { accessibilityPaneTitle = ControlEdge.bubbleMarker }
     // 64 dp wide; as tall as the crab and its tag need (more with a hat on): see setLook.
     private val bubbleParams = WindowManager.LayoutParams(
         dp(64), sprite.wantedHeight(dp(64)),
@@ -62,6 +62,8 @@ class Overlay(private val context: Context, private val actions: Actions) {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.START
+        // Named for this run, so a picture can tell the bubble from the panel and the cards (Ruling R-P5b).
+        title = ControlEdge.bubbleMarker
         x = context.resources.displayMetrics.widthPixels - dp(76)
         y = context.resources.displayMetrics.heightPixels / 3
     }
@@ -176,6 +178,9 @@ class Overlay(private val context: Context, private val actions: Actions) {
     private var card: RuntimeCard? = null
     private var announcement: String? = null
     private var statusText = ""
+    // A control task is under way (the bot works, and the panel says who uses the phone and how).
+    private var controlling = false
+    private var controlLine: String? = null
 
     /** The bot is wanted on screen (it may be covered for now, over a never app). */
     val isShown: Boolean get() = bubbleWanted
@@ -252,7 +257,24 @@ class Overlay(private val context: Context, private val actions: Actions) {
     /** The panel's status line. Empty shows the last announcement, if there is one, until the next comes. */
     fun setStatus(text: String) {
         statusText = text
-        status.text = text.ifEmpty { announcement.orEmpty() }
+        renderStatus()
+    }
+
+    /** While a control task runs the panel says so; otherwise the status, or the last announcement. */
+    private fun renderStatus() {
+        status.text = controlLine ?: statusText.ifEmpty { announcement.orEmpty() }
+    }
+
+    /**
+     * A control task is under way ([line] is "Mini is using the phone: tapping") or it is over (null). The bot shows
+     * Working with the label "working" while it lasts, and the panel's status says who and what. Hide does not touch
+     * the red edge or the banner: they are not the bot's ([ControlEdge]).
+     */
+    fun setControlling(line: String?) {
+        controlling = line != null
+        controlLine = line
+        renderStatus()
+        refreshSprite()
     }
 
     /** The status line becomes [next] only while it still says [was]. */
@@ -263,13 +285,13 @@ class Overlay(private val context: Context, private val actions: Actions) {
     /** A routine's reminder: the status line says it until the next one. */
     fun setAnnouncement(text: String) {
         announcement = text
-        status.text = statusText.ifEmpty { text }
+        renderStatus()
     }
 
     /** A reminder from a runtime that is gone is not the status any more. */
     fun clearAnnouncement() {
         announcement = null
-        status.text = statusText
+        renderStatus()
     }
 
     /**
@@ -312,6 +334,7 @@ class Overlay(private val context: Context, private val actions: Actions) {
         val shown = when {
             listening -> SpriteView.State.Listening
             miniAsking || card != null -> SpriteView.State.NeedsYou
+            controlling -> SpriteView.State.Working
             else -> base
         }
         sprite.state = shown

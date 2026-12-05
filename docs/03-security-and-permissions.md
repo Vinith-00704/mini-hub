@@ -221,7 +221,8 @@ they are not a Claude Code settings file, and the app never writes Termux's or C
   no terminal on screen can never hang on a prompt.
 - Allowed (`--allowedTools`): the `phone_*` tools, the Mini Bot's own harmless tools (routines, bot design), and
   reading and writing files inside one work folder (`~/.mini/work`):
-  `mcp__mini-bot__phone_status`, `mcp__mini-bot__phone_read`, `mcp__mini-bot__add_routine`,
+  `mcp__mini-bot__phone_status`, `mcp__mini-bot__phone_read`, `mcp__mini-bot__phone_look`, `mcp__mini-bot__phone_act`,
+  `mcp__mini-bot__phone_set`, `mcp__mini-bot__phone_send`, `mcp__mini-bot__add_routine`,
   `mcp__mini-bot__list_routines`, `mcp__mini-bot__remove_routine`, `mcp__mini-bot__design_bot`,
   `mcp__mini-bot__get_bot`, `Read(~/.mini/work/**)`, `Edit(~/.mini/work/**)`.
 - Refused (`--disallowedTools`): running commands, web search and fetch (a message read with `phone_read` could

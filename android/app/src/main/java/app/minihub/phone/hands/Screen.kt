@@ -70,9 +70,10 @@ object Screen {
     /**
      * Reads the active window. [never] is the owner's never list, or null when it could not be read (then every app is
      * closed and nothing is read); [positions] adds each line's centre `(x,y)` (for a
-     * picture that was asked for too). A closed place answers with [ScreenRead.closedWhy] and no text.
+     * picture that was asked for too), multiplied by [scale] so that they are in the picture's own pixels. A closed
+     * place answers with [ScreenRead.closedWhy] and no text.
      */
-    fun read(access: MiniAccess, never: Set<String>?, positions: Boolean = false): ScreenRead {
+    fun read(access: MiniAccess, never: Set<String>?, positions: Boolean = false, scale: Float = 1f): ScreenRead {
         val gen = generation.incrementAndGet()
         fun none(error: String) = ScreenRead("", emptyList(), "", "", gen, null, error).also { clear() }
         if (MiniAccess.on !== access) return none(NO_SERVICE)
@@ -96,7 +97,7 @@ object Screen {
         t.title?.let { out.append("\nWindow: ").append(clean(it)).append('.') }
         val nodes = ArrayList<AccessibilityNodeInfo>()
         for (f in found) {
-            val line = line(nodes.size + 1, f, codes, positions)
+            val line = line(nodes.size + 1, f, codes, positions, scale)
             if (nodes.size >= MAX_LINES || out.length + 1 + line.length > MAX_CHARS - MORE_ROOM) break
             out.append('\n').append(line)
             nodes.add(f.node)
@@ -136,7 +137,7 @@ object Screen {
         }
     }
 
-    private fun line(number: Int, f: Found, codes: Boolean, positions: Boolean): String {
+    private fun line(number: Int, f: Found, codes: Boolean, positions: Boolean, scale: Float): String {
         val n = f.node
         val sb = StringBuilder("[").append(number).append("] ")
         if (f.password) {
@@ -153,7 +154,7 @@ object Screen {
         if (positions) {
             val r = Rect()
             n.getBoundsInScreen(r)
-            sb.append(" (").append(r.centerX()).append(',').append(r.centerY()).append(')')
+            sb.append(" (").append((r.centerX() * scale).toInt()).append(',').append((r.centerY() * scale).toInt()).append(')')
         }
         return sb.toString()
     }

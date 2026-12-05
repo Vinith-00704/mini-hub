@@ -18,6 +18,8 @@ import app.minihub.phone.consent.SharedPrefs
 import app.minihub.phone.consent.Switches
 import app.minihub.phone.data.Record
 import app.minihub.phone.data.RecordDb
+import app.minihub.phone.hands.Actions
+import app.minihub.phone.hands.Control
 import app.minihub.phone.hands.HandsServer
 import app.minihub.phone.hands.PhoneTools
 import app.minihub.phone.link.Commands
@@ -52,6 +54,19 @@ class Phone private constructor(context: Context) {
     /** What must end when Mini is stopped: the hands' open tickets. */
     private val stopHooks = CopyOnWriteArrayList<() -> Unit>()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** The app's context, for the hands (apps, settings, notifications). */
+    val context: Context get() = app
+
+    /**
+     * The control task (docs/08 > The hands endpoint): who is using the phone, its limits, the red edge and the banner.
+     * Stop, from anywhere, ends it ([stopHooks]); the accessibility service going off does too (it registers itself).
+     */
+    val control = Control(app, SharedPrefs(app, "control"))
+
+    init {
+        stopHooks.add { control.stop() }
+    }
 
     /** Mini's brain as the hub sees it: "ok" while Mini's session answers, "broken" while Claude Code needs repair, "asleep" otherwise. */
     @Volatile var brain: String = "asleep"
@@ -149,9 +164,12 @@ class Phone private constructor(context: Context) {
     val link: HubLink = HubLink(app, hubs, record, switches, audit, prefs, { commands }, ::stateFrame, appVersion, onLook = { looks.save(it) })
 
     /** The judge of every tool call Mini's session makes on this phone. */
-    val gate = MiniGate(switches, audit, record, { stopped })
+    val gate = MiniGate(switches, audit, record, { stopped }, control = control)
 
-    /** Mini's tools on this phone: phone_status and phone_read. */
+    /** Every phone action, once: Mini's `phone_*` tools and (Task 4) the hub's commands both call it. */
+    val actions = Actions(this)
+
+    /** Mini's tools on this phone: phone_status, phone_read, phone_look, phone_act and phone_set. */
     val tools = PhoneTools(this)
 
     /** The hands endpoint Mini's session calls (made once; the service's brain keeper starts and stops it with the brain). */
@@ -172,8 +190,17 @@ class Phone private constructor(context: Context) {
             takeDown
         },
         audit = audit,
+        control = control,
         onStop = { fn -> stopHooks.add(fn) },
     )
+
+    init {
+        // The hub shows "controlling" while a task runs, and Home follows it.
+        control.onChange {
+            link.sendState()
+            told()
+        }
+    }
 
     private fun endForStop() = stopHooks.forEach { runCatching { it() }.onFailure { e -> Log.w("MiniPhone", "stop: ${e.javaClass.simpleName}") } }
 
@@ -194,7 +221,7 @@ class Phone private constructor(context: Context) {
             charging = if (usage) r?.charging else null,
             network = if (usage) r?.network else null,
             brain = brain,
-            controlling = false,
+            controlling = control.active != null,
             stopped = stopped,
             // The phone's own collect switches: the hub's copy follows them (docs/04 > Whose switches win).
             collect = PhoneScopes.ALL.filter { it.collectable }.associate { it.id to switches.collect(it.id) },

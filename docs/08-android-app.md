@@ -51,6 +51,7 @@ once on first launch. Turning the thing off stops using the permission.
 | `READ_CONTACTS` | Names for SMS senders | Asked from its own button ("Allow contacts"), not with `READ_SMS`. Used only on the phone, to put a name to a number |
 | Notification access | Chat messages and other notifications | A settings screen. The owner chooses which apps are included. |
 | Usage access | Time per app | A settings screen |
+| `ACCESS_NOTIFICATION_POLICY` (Do Not Disturb access), `WRITE_SETTINGS` (Modify system settings) | `phone_set`: Do Not Disturb and the ringer, and the brightness | Special accesses the owner allows in Android's own settings, from two buttons on the Permissions screen under Controlling the phone (**Allow Do Not Disturb access**, **Allow changing brightness**), each shown only while the service is on and the access is not given (`phone_set` also runs with the service off, but then there are no buttons: turn the service on first to allow them). Nothing allows them by code. Mini changes these only when the owner or the PC asks, and the red edge shows. Without Do Not Disturb access `phone_set` answers "Mini needs Do Not Disturb access. The owner can allow it in the Mini app, under Perms." (also for the ringer on silent); without the other, "Mini needs Modify system settings access…" |
 | Accessibility service (`MiniAccess`) | Reading the screen and controlling the phone, one step at a time | Off until the owner turns it on in Android's own accessibility settings; nothing in the app, and no command, turns it on. Permissions has a card "Mini's hands" with **Open accessibility settings** (Mini's own page where this Android has one, else the list) and, while it is on, **Turn the service off** (turning it back on is again the owner's). Android may first say the setting is restricted for an app installed by hand: open Mini's app info, tap the three dots, Allow restricted settings, then try again. Its events only tell which app is in front; nothing from an event is stored or logged. It declares itself not an accessibility tool, so Mini's own question cards stay hidden from it. |
 | `RECORD_AUDIO` | Voice | Used only while the Talk sheet is on screen, after the owner tapped Talk, with the sheet, the bot's "listening" and Android's own microphone dot showing it. Asked for from the sheet ("Mini hears you only while this sheet is open.") or from the Brain screen's Allow, never by code |
 | `CAMERA` | Scanning the pairing code | Only on the pairing screen |
@@ -80,7 +81,21 @@ Not asked for: location (until a later phase, if the owner wants it), storage, t
   that appears at the bottom hides it.
 - **Hide** removes the bot from the screen and nothing else: the record goes on, and the status notification
   still says what is on. If the microphone, the screen reading or control is in use, an indicator stays on screen
-  that hiding cannot remove.
+  that hiding cannot remove. **Hide never hides the red edge or the banner** of a control task: they belong to the
+  control task (`hands/Control`, drawn by `overlay/ControlEdge`), not to the bot, and stay while the bot is hidden
+  or covered over a never app (Stop, from the banner or the panel, ends the task and takes them down). While a task runs the bot shows **working** (label "working") and
+  the panel's status says "Mini is using the phone: <what it is doing>" ("Your PC is using the phone: …" for the PC);
+  the panel is closed when a task begins, so the app under it is what Mini sees.
+- **The red edge and the banner** (`overlay/ControlEdge`): shown before the first step runs and gone within a second of
+  the end. With the accessibility service they are accessibility overlays of the service; without it they are ordinary
+  overlays, which need "Display over other apps" (else no step runs: `no-indicator`). The edge is the whole screen with
+  the system bars, a 4 dp danger-red frame, no touch, no focus. The banner sits below the status bar: the bot, the words
+  "Mini is controlling this phone" (from the PC by Mini: "Mini is controlling this phone, from your PC"; from the PC by
+  you: "Your PC is controlling this phone"; while a task has only read the screen, "Mini is reading this screen" in the
+  same three forms), "Step 4 of 60" and **Stop** (any click: stopping is always safe). A 1 × 1 px watcher window hears
+  every touch elsewhere: one that is not inside a gesture Mini dispatched pauses the task, and the banner says "Paused:
+  you touched the screen." with **Go on** (the owner's own finger only) and **Stop**; two minutes paused ends it. All
+  three register in `OwnWindows`, but the edge, which takes no touch, is not a place a gesture must keep out of.
 - **Stop** stops Mini on the phone: ends listening and control (Mini's and the PC's), tells the brain to stop,
   and refuses tool calls and commands from the PC until the owner starts it again on the phone. When linked, it
   offers "Stop on my PC too". A stop sent from the PC does the same and shows "Stopped from your PC". The record
@@ -177,7 +192,7 @@ steps and how each is checked:
 5. **Node.js, tmux and git in Termux**: from the check; the line to run is `pkg install nodejs-lts tmux git`.
 6. **Claude Code is installed and signed in**: from the check (`claude --version`, and whether Claude Code's credentials
    file has anything in it); the owner runs `claude` in Termux and signs in.
-7. **Mini Bot 0.8.0 or later on this phone**: the version of the phone's own copy (`~/.mini/plugin`), or "not
+7. **Mini Bot 0.10.0 or later on this phone**: the version of the phone's own copy (`~/.mini/plugin`), or "not
    downloaded yet". **Update Mini Bot** stops Mini if it runs (an answer still coming is dropped, "Mini is
    updating."), runs `update-mini.sh` (this is the phone's own clone, not a repository of the owner's on the PC: it is
    used only if `~/.mini/plugin` has a `.git` of its own whose `origin` is the Mini Bot repository, and git never
@@ -236,7 +251,7 @@ Termux. The first time, it downloads the Mini Bot plugin to `~/.mini/plugin`. Ea
   new keys (the overlay key and the hands token: 32 random bytes each, as 64 lowercase hex characters), starts the
   hands endpoint for its address, and sends `start-mini.sh` with three lines put before the script's own text:
   `MINI_OVERLAY_KEY=<hex>`, `MINI_HANDS_URL=http://127.0.0.1:<port>`, `MINI_HANDS_TOKEN=<hex>`. The script checks
-  them, Termux's commands (`claude`, `node`, `tmux`, `git`) and the plugin's version (0.8.0 or later, else "Tap
+  them, Termux's commands (`claude`, `node`, `tmux`, `git`) and the plugin's version (0.10.0 or later, else "Tap
   Update Mini Bot on the Brain screen"), writes `~/.mini/session.sh`, takes Termux's wake lock, ends the old runtime
   (the `rt` tmux session) and starts a new one. It hands the runtime its keys as one JSON line,
   `{"overlayKey":…,"handsUrl":…,"handsToken":…}`, through a one-use fifo (`~/.mini/tmp/keys.<pid>`, mode 600,
@@ -343,11 +358,16 @@ covers `screen_read` and `screenshot`; `phone_set` is `set`. One implementation 
   of the nonce>"}`, `400` for a bad nonce. The plugin asks it with a fresh nonce before every call and every poll and
   sends nothing more unless it matches, so a program that takes the port after the app's process ends gets neither
   the token nor Mini's search words, and cannot feed Mini a fake record.
-- **Routes.** `GET /v1/health` → `{"ok":true,"tools":["phone_status","phone_read"]}`. `POST /v1/tools/call` with
+- **Routes.** `GET /v1/health` → `{"ok":true,"tools":["phone_status","phone_read","phone_look","phone_act","phone_set","phone_send"]}`. `POST /v1/control/end` (token, empty body) → `{"ok":true}`: Mini's turn is over, so its control task ends and the red edge goes (the plugin calls it when a turn ends).
+  A call that worked with a picture adds `"image":"<base64 JPEG>","mediaType":"image/jpeg"` to `{"ok":true,"text":"…"}`. `POST /v1/tools/call` with
   `{"tool":"…","args":{…}}` → `200 {"ok":true,"text":"…"}`, `200 {"ok":false,"code":"…","error":"…"}`, or
   `202 {"ticket":"t-<16 hex>","until":<epoch ms>}` when the owner is asked. `GET /v1/tools/ticket?id=…&wait=<ms,
   at most 20000>` → `{"done":false}` or `{"done":true,"result":{…as a 200 call…}}`; `404` for a ticket it does not
-  know. Codes: `not-allowed`, `not-collected`, `said-no`, `expired`, `stopped`, `unknown-tool`, `bad-args`, `failed`.
+  know. Codes: `not-allowed`, `not-collected`, `said-no`, `expired`, `stopped`, `unknown-tool`, `bad-args`, `failed`, and for the
+  phone's hands `closed` (a closed place or a password field), `no-service` (the accessibility service is off),
+  `no-indicator` (the red edge cannot be drawn), `paused`, `limit`, `busy`, `not-found` and `ended` (the owner stopped
+  control). A step that did not run for one of these is written as "Refused: <what> (<reason words>)"; the words are
+  closed place, not found, service off, no edge, paused, limit, busy, ended.
 - **The judge is `MiniGate`, and nothing else.** Stopped (here or from the PC) refuses every call. For each kind a
   call needs: Collect off → left out as `not-collected`; "Mini on this phone" off → `not-allowed`; ask → asked; on
   → allowed. Every kind left out → refused with the first one's reason. Anything asked (or an `important` action) →
@@ -372,11 +392,50 @@ covers `screen_read` and `screenshot`; `phone_set` is `set`. One implementation 
 
 Rules, on top of `03`:
 
-- **Control is one step at a time.** After each step the screen is read back, so Mini acts on what is really there.
-- **Control is visible.** A red edge around the screen and a banner with **Stop** while any step runs. A touch
-  by the owner during control pauses it.
-- **Control has limits.** A task ends after a number of steps or minutes the owner sets (defaults 60 steps, 10
-  minutes), as on the PC.
+- **The three tools of the hands.** `phone_look` (`picture`: true adds a JPEG, long side at most 1,280 px; the text comes
+  with it): the numbered lines of the screen. `phone_act` (`action`: `open_app` with `app`; `tap` with `target` (a number from
+  the latest look), `text` (a label) or `x` and `y` (only after a picture look, in the picture's pixels); `type` with
+  `text`, and `target` or the focused box, `clear` to replace; `swipe` with `direction` (the way a finger goes) and `target`
+  or the first list; `key` back, home or recents; `dismiss` with `ref`, the `#` of a notification in `phone_read`).
+  `phone_set` (`dnd`, `ringer`, `torch`, `brightness`, at least one). They need "Mini on this phone" for Reading the
+  screen (`phone_look`) or Controlling the phone (the others) not off; `phone_look` and every `phone_act` action except
+  `open_app` and `dismiss` need the accessibility service (else `no-service`); all of them need the red edge to be
+  drawable (else `no-indicator`).
+- **Control is one step at a time.** After each step Mini waits for the screen to settle (quiet for 300 ms, at most
+  1.5 s) and the screen is read back ("Done: tapped. The screen now: …"), so Mini acts on what is really there. Two
+  calls at once: the second is `busy` until the first returns. `phone_set` answers with its words only ("Do Not Disturb
+  is on.", "The ringer is on vibrate.", "The torch is off.", "Brightness is 40%."). A tap is an `ACTION_CLICK` on a node
+  wherever one can be found, never a gesture; a gesture (a swipe, or a tap by coordinates) is refused if its path
+  crosses any window of the app (the question card, the banner) or a closed place or the keyboard.
+- **Control is visible, and the owner's touch pauses it.** A red edge around the screen and a banner with **Stop**
+  (above, under The floating bot) while any step runs, for any source, whether or not the bot is hidden. A touch by the
+  owner pauses it until they tap **Go on**; steps answer `paused`.
+- **Control has limits, set in Settings.** A task ends after a number of steps or minutes the owner sets (defaults 60
+  steps, 10 minutes; 10 to 200 steps, 1 to 30 minutes), after 60 s with no step, when Mini's turn ends, when the owner
+  presses Stop anywhere, when the service goes off, and when the brain stops. After a limit, that source is refused
+  (`limit`) until Mini's next turn. After the owner's Stop, that source is refused (`ended`) for 10 s.
+- **Ask once per task; sends and buys ask every time.** Each switch on ask (Reading the screen, Controlling the phone) asks once per task ("Mini wants to use this phone
+  for you: read the screen, open apps, tap and type, one step at a time, for up to 10 minutes or 60 steps. A red edge
+  shows while it does. Allow?"; from the PC "Your PC wants…"); the Yes covers that task only. A tap whose target looks
+  like it sends something, or any tap on a screen that looks like a payment, is `important`: it asks every time, with
+  the label, the app, the message box and the chat, and the question is shown while no step can run (`busy`). A tap by
+  coordinates is always `important` (nothing says what is under the point), and asks every time. A tap by
+  words or by number works only on what the task's last look held, so the first step of a task is a look. Control
+  implies a read-back: every step that acts returns the screen text, whatever the Reading the screen switch says.
+  The owner's own tap on a question (its Yes or No, the banner's buttons) never pauses control; a touch anywhere else does.
+- **Stop is checked just before every effect.** A step re-asks the task immediately before each click, gesture, text,
+  app start or setting: when Stop, the owner's touch, a limit, the service going off or the loss of the red edge came
+  after the step was counted, nothing is done. No step runs unless the edge is up (`no-indicator` otherwise, and the
+  task ends); the banner's Stop also takes back a question that the one in control has put to the owner.
+- **Nothing runs when it cannot be judged.** Every step checks the active window and the target's window against the
+  closed places first; the phone locked refuses `open_app` and the steps that touch the screen ("The phone is
+  locked. The owner unlocks it, then ask again."); a "Mini on this phone" switch turned off during a task refuses the
+  next step (`not-allowed`) and ends the task. A picture is refused while any window on screen is a closed place or
+  cannot be judged, except Mini's own red edge, banner and watcher and the thin system bars (status and navigation bar:
+  short side at most 15% of the display, not in focus) and the bot's bubble (the one small window that carries the bubble's
+  own title for this run, not in focus; its panel and every card stay closed); the notification shade and any larger or
+  focused system window stay closed. With the bot's panel open a picture is refused: close the panel and look again.
+  Pictures only: gestures still treat the bubble as one of the app's windows they must keep out of.
 - **Some places are closed** (`hands/Closed.kt`, fixed in code, checked before every read and every step). The
   accessibility service never reads or acts in: the Mini app's own windows (every window it adds, and the packages
   `app.minihub.phone` and `app.minihub.phone.trial`); Termux and its add-ons (`com.termux` and any package starting
@@ -432,9 +491,12 @@ the same guards: no option takes a tap for 0.6 seconds after the question appear
 counts only for a real finger on a window nothing else covers, and (Android 14 and later) they are hidden from
 accessibility services that are not assistive tools.
 
-The same question is also a notification (channel "Questions from Mini and your PC") titled "<who> is asking", with
-**No** and **Open**, never Yes: any app that may read notifications can fire a notification's actions, so a Yes there
-would not be the owner's. **No** works from the lock screen; **Open** (and a tap on the notification) needs the phone
+The same question is also a notification (channel "Questions from Mini and your PC"), in every case and on every lock
+screen setting only the words "Mini has a question" and "Open Mini to read it.", with **No** and **Open**, never Yes.
+The question's text (it may hold what is on the screen, such as a message about to be sent or a chat's name) is in no
+field of the notification, so no app that reads notifications, no heads-up and no lock screen shows it; the words are
+on the card and on Home, which come from the waiting question and stay if the notification is swiped away. Any app that
+may read notifications can fire a notification's actions, so a Yes there would not be the owner's. **No** works from the lock screen; **Open** (and a tap on the notification) needs the phone
 unlocked and opens Home, where the question waits at the top with the same Yes, No and countdown as the card.
 Answering on the card or on Home clears the notification, and **No** clears the card. Only the owner's finger on
 **Yes** says yes: no token, tool, program or accessibility action does. No answer in 2 minutes is no, and so is Stop (every card and notification goes at once). The
@@ -486,7 +548,7 @@ text of a question is never written to a log.
 | **Permissions** | One row per kind of thing, with three controls: **Collect** (on or off), **Mini on this phone** (off, ask, on) and **From my PC** (off, ask, on); "only change these on the phone"; the "never" apps; Stop. A line under the first one says what "Mini on this phone" means; under each row a short note says when Mini cannot use the kind yet, or that Collect is off so there is nothing to read |
 | **Hub** | Pair, the paired hub, sync now, forget this hub |
 | **Brain** | Setup steps and their checks, the brain's state, open Claude Code, restart |
-| **Settings** | The look, voice, the bot (hide over which apps, size, start after restart), limits, storage |
+| **Settings** | From the menu. **Control**: "Mini stops a task after" 10, 30, 60, 120 or 200 steps and 1, 5, 10, 20 or 30 minutes, with "Mini asks before going on." (Nothing: with the Nothing Phone card.) The look, voice, the bot (hide over which apps, size, start after restart) and storage come with later versions |
 
 Bottom navigation for the first four; the rest under a menu. The look follows `07`.
 

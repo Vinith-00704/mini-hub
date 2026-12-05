@@ -28,6 +28,7 @@ import app.minihub.phone.brain.Termux
 import app.minihub.phone.consent.Approvals
 import app.minihub.phone.consent.SharedPrefs
 import app.minihub.phone.hands.MiniAccess
+import app.minihub.phone.hands.Source
 import app.minihub.phone.link.LinkStatus
 import app.minihub.phone.overlay.ApprovalCard
 import app.minihub.phone.overlay.Overlay
@@ -65,6 +66,8 @@ class MiniService : Service(), Overlay.Actions {
     private var unlistenLook: (() -> Unit)? = null
     private var unlistenForeground: (() -> Unit)? = null
     private var unlistenNever: (() -> Unit)? = null
+    private var unlistenControl: (() -> Unit)? = null
+    private var unlistenControlStart: (() -> Unit)? = null
     private val onStopFromPc: () -> Unit = { main.post { stopFromPc() } }
 
     // A prompt of ours is being followed, a state check is out, and the runtime's questions the owner has just answered
@@ -107,6 +110,10 @@ class MiniService : Service(), Overlay.Actions {
         unlistenForeground = MiniAccess.onForeground { main.post { if (alive) followForeground() } }
         unlistenNever = phone.never.onChange { main.post { if (alive) followForeground() } }
         watcher.execute { phone.never.all() }
+        // A control task: the bot works and the panel says so (the red edge and banner are Control's, not the bot's), and
+        // the panel closes when a task begins, so the app under it is what a read sees (it is a focusable window).
+        unlistenControl = phone.control.onChange { main.post { if (alive) controlChanged() } }
+        unlistenControlStart = phone.control.onStart { overlay.closePanel() }
         // A question for the owner shows over other apps whether or not the bot is shown.
         unlistenApprovals = Approvals.onChange { main.post { syncCard() } }
         // The Talk sheet listening: the bot shows it, and the notification says it first.
@@ -165,6 +172,17 @@ class MiniService : Service(), Overlay.Actions {
     private fun followForeground() {
         val pkg = MiniAccess.foreground
         overlay.cover(botOn && pkg != null && pkg in phone.never.all())
+    }
+
+    /** Shows who is using the phone and what they do, on the bot and in its panel; nothing when no task runs. */
+    private fun controlChanged() {
+        val c = phone.control
+        val who = when (c.active) {
+            null -> null
+            Source.Mini -> "Mini"
+            else -> "Your PC"
+        }
+        overlay.setControlling(who?.let { "$it is using the phone" + if (c.note.isEmpty()) "" else ": ${c.note}" })
     }
 
     private fun showBot() {
@@ -550,6 +568,8 @@ class MiniService : Service(), Overlay.Actions {
         unlistenLook?.invoke()
         unlistenForeground?.invoke()
         unlistenNever?.invoke()
+        unlistenControl?.invoke()
+        unlistenControlStart?.invoke()
         runCatching { unregisterReceiver(screenChanged) }
         phone.collectors.stop()
         // A question still waiting keeps its notification; its deadline answers no.

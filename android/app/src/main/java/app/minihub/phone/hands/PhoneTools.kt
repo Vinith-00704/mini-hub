@@ -29,19 +29,31 @@ sealed interface Plan {
         val risk: String,
         val question: (List<String>) -> String,
         val run: (allowed: List<String>) -> Done,
+        /** A step of a control task (look, act, set): the judge begins the task and counts the step ([app.minihub.phone.hands.Control]). */
+        val taskScoped: Boolean = false,
+        /** The step needs Mini's accessibility service: with it off the call is refused `no-service`. */
+        val needsService: Boolean = false,
+        /** The step acts (not only reads): the banner says "controlling" rather than "reading". */
+        val act: Boolean = false,
+        /** What the step is doing, for the bot's panel ("tapping"). */
+        val words: String = "",
     ) : Plan
 
-    /** The arguments were wrong; `error` says how, in plain words. */
-    data class Bad(val error: String) : Plan
+    /** The arguments (or the target) were wrong; `error` says how, in plain words; `code` is bad-args, closed, not-found or no-service. */
+    data class Bad(val error: String, val code: String = "bad-args") : Plan
 }
 
-/** A finished call: the text for Mini, how many items, and the `mini_action` title (counts only). */
-data class Done(val text: String, val count: Int, val title: String)
+/**
+ * A finished call: the text for Mini, how many items, and the `mini_action` title (counts only). [image] is a JPEG of
+ * the screen when one was taken; [code] is set when the step did not work (closed, not-found, stopped, failed ...), and
+ * then [text] is the words for Mini.
+ */
+data class Done(val text: String, val count: Int, val title: String, val image: ByteArray? = null, val code: String? = null)
 
 /**
- * The tools Mini's session has on this phone (docs/08 > The hands endpoint): `phone_status` and `phone_read`. They
- * decide nothing: [plan] says what a call needs, [app.minihub.phone.consent.MiniGate] decides, and `run` reads only
- * what it was allowed.
+ * The tools Mini's session has on this phone (docs/08 > The hands endpoint): `phone_status`, `phone_read`, and the
+ * phone's hands `phone_look`, `phone_act` and `phone_set` (the actions are [Actions]'). They decide nothing: [plan]
+ * says what a call needs, [app.minihub.phone.consent.MiniGate] decides, and `run` reads only what it was allowed.
  */
 class PhoneTools(private val phone: Phone, private val now: () -> Long = System::currentTimeMillis) {
     /** The plan for one call, or null for a tool this phone does not have. */
@@ -55,7 +67,48 @@ class PhoneTools(private val phone: Phone, private val now: () -> Long = System:
             run = { Done(status(), 0, "Checked the phone's status") },
         )
         "phone_read" -> read(args)
+        "phone_look" -> look(args)
+        "phone_act" -> act(args)
+        "phone_set" -> set(args)
         else -> null
+    }
+
+    // ---- phone_look, phone_act, phone_set: the phone's hands, one step at a time (hands/Actions) ----
+
+    private fun look(args: JSONObject): Plan {
+        val picture = when (val p = args.opt("picture")) {
+            null, JSONObject.NULL -> false
+            is Boolean -> p
+            else -> return Plan.Bad(BAD_PICTURE)
+        }
+        return fromStep("phone_look", phone.actions.plan(if (picture) "screenshot" else "screen_read", args, Source.Mini))
+    }
+
+    private fun act(args: JSONObject): Plan {
+        val name = (args.opt("action") as? String)?.takeIf { it in ACTS } ?: return Plan.Bad(Actions.BAD_ACT)
+        return fromStep("phone_act", phone.actions.plan(name, args, Source.Mini))
+    }
+
+    private fun set(args: JSONObject): Plan = fromStep("phone_set", phone.actions.plan("set", args, Source.Mini))
+
+    /** A step becomes a plan for the judge: its scope and risk decide, its question is the owner's, its run is the step. */
+    private fun fromStep(tool: String, step: Step): Plan = when (step) {
+        is Step.Bad -> Plan.Bad(step.error, step.code)
+        is Step.Run -> Plan.Run(
+            tool = tool,
+            action = ACTION_WORDS[step.name] ?: step.name,
+            scopes = listOf(step.scope),
+            risk = step.risk,
+            question = { step.question },
+            run = {
+                val o = step.run()
+                Done(o.text, 1, step.title, o.image, o.code)
+            },
+            taskScoped = step.taskScoped,
+            needsService = step.needsService,
+            act = step.scope == Actions.CONTROL,
+            words = DOING[step.name].orEmpty(),
+        )
     }
 
     // ---- phone_status ----
@@ -310,6 +363,35 @@ class PhoneTools(private val phone: Phone, private val now: () -> Long = System:
         const val BAD_TIME = "since and until take a date like 2026-11-23, a time like 2026-11-23T08:00, today, or a span like 6h or 2d."
         const val BAD_LIMIT = "limit is 1 to 50."
         const val BAD_WORDS = "who and text take up to 100 characters."
+        const val BAD_PICTURE = "phone_look takes picture: true or false."
+
+        private val ACTS = setOf("open_app", "tap", "type", "swipe", "key", "dismiss")
+
+        /** What each action is called in the phone's log and in "Refused: <action> (<reason>)". Words only, never content. */
+        private val ACTION_WORDS = mapOf(
+            "screen_read" to "read the screen",
+            "screenshot" to "take a picture of the screen",
+            "open_app" to "open an app",
+            "tap" to "tap on the screen",
+            "type" to "type on the screen",
+            "swipe" to "swipe on the screen",
+            "key" to "press a key",
+            "dismiss" to "dismiss a notification",
+            "set" to "change a phone setting",
+        )
+
+        /** What the bot's panel says Mini is doing: "Mini is using the phone: tapping". */
+        private val DOING = mapOf(
+            "screen_read" to "reading the screen",
+            "screenshot" to "taking a picture",
+            "open_app" to "opening an app",
+            "tap" to "tapping",
+            "type" to "typing",
+            "swipe" to "swiping",
+            "key" to "pressing a key",
+            "dismiss" to "dismissing a notification",
+            "set" to "changing a setting",
+        )
 
         private val KINDS = listOf(
             Kind("calls", "phone.calls.read", setOf("call"), "call history", "Call history"),

@@ -1,5 +1,6 @@
 package app.minihub.phone.hands
 
+import android.util.Base64
 import android.util.Log
 import app.minihub.phone.consent.Audit
 import app.minihub.phone.consent.Gate
@@ -38,7 +39,7 @@ data class HandsInfo(val url: String, val token: String) {
 
 /**
  * The hands endpoint (docs/08 > The hands endpoint): a small HTTP server on 127.0.0.1 that Mini's session calls
- * through the plugin's `phone_status` and `phone_read`. It refuses any caller without the token made at the last
+ * through the plugin's `phone_status`, `phone_read`, `phone_look`, `phone_act`, `phone_set` and `phone_send`. It refuses any caller without the token made at the last
  * [start], any request with an Origin header, and any Host but this phone's loopback address. It decides nothing
  * itself: every call goes to [MiniGate]. A call the owner is asked about gets a ticket the plugin polls.
  *
@@ -52,6 +53,8 @@ class HandsServer(
     /** Shows the owner the question; calls back once with their answer. Returns the way to take the question down. */
     private val askOwner: (question: String, until: Long, answer: (Boolean) -> Unit) -> () -> Unit,
     private val audit: Audit,
+    /** The control task: a new token or a stopped brain ends Mini's task, and Mini's turn ending does too (`/v1/control/end`). */
+    private val control: Control,
     /** Registers what to do when Mini is stopped (on the phone or from the PC). */
     onStop: (() -> Unit) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
@@ -101,6 +104,8 @@ class HandsServer(
     @Synchronized
     fun start(): HandsInfo {
         endOpen(byStop = false)
+        // A new brain is a new session: what the old one was doing on the screen is over.
+        control.end("brain", Source.Mini)
         val s = server?.takeIf { !it.isClosed } ?: bind()
         val hex = hex(32)
         token = hex.toByteArray(Charsets.UTF_8)
@@ -116,6 +121,7 @@ class HandsServer(
         token = null
         // Tickets end first, so a poll that is waiting gets its answer before its worker goes.
         endOpen(byStop)
+        control.end("brain", Source.Mini)
         runCatching { server?.close() }
         server = null
         workers?.shutdown()
@@ -204,7 +210,13 @@ class HandsServer(
             }
             method == "GET" && path == "/v1/health" -> {
                 if ((headers["content-length"] ?: "0") != "0") throw BadRequest()
-                Reply(200, JSONObject().put("ok", true).put("tools", JSONArray(listOf("phone_status", "phone_read"))))
+                Reply(200, JSONObject().put("ok", true).put("tools", JSONArray(TOOLS.toList())))
+            }
+            // Mini's turn is over: its control task ends (the red edge goes). The token is checked above; no body.
+            method == "POST" && path == "/v1/control/end" -> {
+                if ((headers["content-length"] ?: "0") != "0") throw BadRequest()
+                control.end("turn", Source.Mini)
+                Reply(200, JSONObject().put("ok", true))
             }
             method == "POST" && path == "/v1/tools/call" -> {
                 val body = try {
@@ -318,8 +330,9 @@ class HandsServer(
                 return Reply(200, fail("unknown-tool", MiniGate.UNKNOWN_TOOL))
             }
             is Plan.Bad -> {
-                log { gate.finish(tool, BAD_ACTION, emptyList(), "read", "refused", "bad-args", 0, null, MiniGate.refusedTitle(BAD_ACTION, "bad-args")) }
-                return Reply(200, fail("bad-args", plan.error))
+                val what = BAD_ACTIONS[tool] ?: BAD_ACTION
+                log { gate.finish(tool, what, emptyList(), "read", "refused", plan.code, 0, null, MiniGate.refusedTitle(what, plan.code)) }
+                return Reply(200, fail(plan.code, plan.error))
             }
             is Plan.Run -> return when (val g = gate.check(plan)) {
                 is Gate.Refuse -> {
@@ -332,15 +345,41 @@ class HandsServer(
         }
     }
 
-    /** Runs the plan with these scopes and writes how it ended. */
-    private fun run(plan: Plan.Run, allowed: List<String>, approvalId: String?): JSONObject = try {
-        val done = plan.run(allowed)
-        log { gate.finish(plan, "done", null, done.count, approvalId, done.title) }
-        JSONObject().put("ok", true).put("text", done.text)
-    } catch (e: Exception) {
-        Log.w(TAG, "${plan.tool}: ${e.javaClass.simpleName}")
-        log { gate.finish(plan, "failed", null, 0, approvalId, "Could not ${plan.action}") }
-        fail("failed", MiniGate.FAILED)
+    /**
+     * Runs the plan with these scopes and writes how it ended. A step of the phone's hands first begins the control task
+     * (the red edge goes up) and is counted, and may be refused for that; [permit] are the scopes the owner has just said
+     * yes to for this task.
+     */
+    private fun run(plan: Plan.Run, allowed: List<String>, approvalId: String?, permit: List<String> = emptyList()): JSONObject {
+        gate.beforeRun(plan, permit)?.let { refused ->
+            log { gate.finish(plan, "refused", refused.code, 0, approvalId, MiniGate.refusedTitle(plan.action, refused.code)) }
+            return fail(refused.code, refused.error)
+        }
+        return try {
+            val done = plan.run(allowed)
+            val code = done.code
+            if (code == null) {
+                log { gate.finish(plan, "done", null, done.count, approvalId, done.title) }
+                val ok = JSONObject().put("ok", true).put("text", done.text)
+                // A picture goes with the text, as a base64 JPEG; it is never kept or logged here.
+                done.image?.let { ok.put("image", Base64.encodeToString(it, Base64.NO_WRAP)).put("mediaType", "image/jpeg") }
+                ok
+            } else if (code in REFUSALS) {
+                // A step that stopped by Stop is "ended" in the phone's log.
+                val reason = if (code == "stopped") "ended" else code
+                log { gate.finish(plan, "refused", reason, 0, approvalId, MiniGate.refusedTitle(plan.action, reason)) }
+                fail(code, done.text)
+            } else {
+                log { gate.finish(plan, "failed", null, 0, approvalId, "Could not ${plan.action}") }
+                fail("failed", done.text)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "${plan.tool}: ${e.javaClass.simpleName}")
+            log { gate.finish(plan, "failed", null, 0, approvalId, "Could not ${plan.action}") }
+            fail("failed", MiniGate.FAILED)
+        } finally {
+            gate.afterRun(plan)
+        }
     }
 
     private fun ask(plan: Plan.Run, g: Gate.Ask): Reply {
@@ -412,7 +451,8 @@ class HandsServer(
             log { gate.finish(plan, "refused", code, 0, t.approvalId, MiniGate.refusedTitle(plan.action, code)) }
             return fail(code, MiniGate.refusal(scope, code))
         }
-        return run(plan, use, t.approvalId)
+        // What the owner said yes to is this task's: the scopes that were asked about, not the ones already on.
+        return run(plan, use, t.approvalId, permit = t.asked)
     }
 
     private fun refuse(t: Ticket, code: String): JSONObject {
@@ -523,13 +563,21 @@ class HandsServer(
         private const val KEEP_MS = 30_000L
         private const val MINUTE_MS = 60_000L
         private const val BAD_ACTION = "read this phone's record"
+        private val BAD_ACTIONS = mapOf(
+            "phone_look" to "read the screen",
+            "phone_act" to "act on the screen",
+            "phone_set" to "change a phone setting",
+        )
+
+        /** Codes a step answers with when it did not run for a reason that is a refusal, not a failure. */
+        private val REFUSALS = setOf("closed", "not-found", "no-service", "no-indicator", "paused", "limit", "busy", "ended", "stopped", "bad-args", "not-allowed")
         const val ALREADY_WAITING = "A question is already waiting for the owner on the phone. Wait for their answer before asking again."
         const val RESTARTED = "Mini's brain on the phone restarted before the owner answered, so the question was taken back."
 
         private val SINGLE = setOf("host", "authorization", "content-length", "origin")
         private val TICKET = Regex("t-[0-9a-f]{16}")
         private val NONCE = Regex("[0-9a-f]{32}")
-        private val TOOLS = setOf("phone_status", "phone_read")
+        private val TOOLS = linkedSetOf("phone_status", "phone_read", "phone_look", "phone_act", "phone_set", "phone_send")
         private val REASONS = mapOf(200 to "OK", 202 to "Accepted", 400 to "Bad Request", 401 to "Unauthorized", 404 to "Not Found")
 
         private fun named(name: String) = ThreadFactory { r -> Thread(r, name).apply { isDaemon = true } }

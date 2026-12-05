@@ -82,16 +82,16 @@ if [ ! -f "$PLUGIN/runtime/server.mjs" ]; then
   git clone --depth 1 --quiet "$REPO" "$PLUGIN" >/dev/null 2>&1 || fail "The Mini Bot plugin could not be downloaded. Check the phone's internet."
 fi
 
-# 3. The plugin must know the phone: 0.8.0 or later.
+# 3. The plugin must know the phone: 0.10.0 or later.
 VERSION=$(node -e '
   let v = ""
   try { v = String(require(process.argv[1]).version ?? "") } catch {}
   if (!/^[0-9A-Za-z.+-]{1,40}$/.test(v)) v = ""
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v)
   process.stdout.write(v)
-  process.exitCode = m && (Number(m[1]) > 0 || Number(m[2]) >= 8) ? 0 : 1
+  process.exitCode = m && (Number(m[1]) > 0 || Number(m[2]) >= 10) ? 0 : 1
 ' "$PLUGIN/.claude-plugin/plugin.json") ||
-  fail "Mini Bot on this phone is ${VERSION:-an unknown version}; Mini needs 0.8.0 or later. Tap Update Mini Bot on the Brain screen."
+  fail "Mini Bot on this phone is ${VERSION:-an unknown version}; Mini needs 0.10.0 or later. Tap Update Mini Bot on the Brain screen."
 
 # 4. How Mini's own Claude Code session starts, written afresh at every start, with no keys in it. Its limits are Claude
 # Code's command-line flags, not a settings file: no commands, no web, files only in ~/.mini/work. Deny wins over allow,
@@ -120,7 +120,7 @@ while [ $# -gt 0 ]; do
 done
 exec claude --plugin-dir "$HOME/.mini/plugin" -n Mini --permission-mode dontAsk \
   '--disallowedTools=Bash,NotebookEdit,WebFetch,WebSearch,AskUserQuestion,EnterPlanMode,ExitPlanMode,Read(~/.mini/home/**),Read(~/.mini/tmp/**),Read(~/.claude/**),Read(~/.claude.json),Read(~/.termux/**),Edit(~/.claude/**),Edit(~/.termux/**),Edit(~/.mini/*.sh),Edit(~/.mini/tmp/**),Edit(~/.mini/work/.claude/**),Edit(~/.mini/work/.mcp.json)' \
-  '--allowedTools=mcp__mini-bot__phone_status,mcp__mini-bot__phone_read,mcp__mini-bot__add_routine,mcp__mini-bot__list_routines,mcp__mini-bot__remove_routine,mcp__mini-bot__design_bot,mcp__mini-bot__get_bot,Read(~/.mini/work/**),Edit(~/.mini/work/**)' \
+  '--allowedTools=mcp__mini-bot__phone_status,mcp__mini-bot__phone_read,mcp__mini-bot__phone_look,mcp__mini-bot__phone_act,mcp__mini-bot__phone_set,mcp__mini-bot__phone_send,mcp__mini-bot__add_routine,mcp__mini-bot__list_routines,mcp__mini-bot__remove_routine,mcp__mini-bot__design_bot,mcp__mini-bot__get_bot,Read(~/.mini/work/**),Edit(~/.mini/work/**)' \
   "${KEEP[@]}"
 SESSION
 [ -s "$MINI/session.sh.new" ] && chmod 700 "$MINI/session.sh.new" && mv -f "$MINI/session.sh.new" "$MINI/session.sh" ||

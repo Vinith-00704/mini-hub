@@ -23,6 +23,18 @@ object Closed {
     /** The words for a password field (a step never reads or types into one). */
     const val PASSWORD_FIELD = "Mini does not read or type passwords."
 
+    /** The why for a tap by coordinates on the keyboard: it could type into a password field (Decision, Task 2). */
+    const val KEYBOARD = "it is the keyboard, which could type into a password field"
+
+    /** The package of Android's system UI: only its thin bars are let through for a picture (see [pictureBlocked]). */
+    const val SYSTEM_UI = "com.android.systemui"
+
+    /** A system bar is thin when its short side is at most this share of the display's short side (Ruling R-P5a). */
+    const val THIN_BAR = 0.15
+
+    /** The bot's bubble is small: each side at most this share of the display's short side (Ruling R-P5b). */
+    const val BUBBLE_MAX = 0.30
+
     /**
      * Package (or, with a trailing dot, a package prefix) to the words that say why it is closed. The Mini app's own
      * windows are closed by package here and, window by window, by [OwnWindows].
@@ -100,6 +112,75 @@ object Closed {
         if (never == null) return LIST_LOST
         if (pkg in never) return NEVER
         return null
+    }
+
+    /** One window on screen, as the judge of a picture looks at it. [pkg] is null when its root could not be read. */
+    class WindowFacts(
+        val pkg: String?,
+        val title: String?,
+        val accessibilityOverlay: Boolean,
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int,
+        val focused: Boolean,
+        val active: Boolean,
+    ) {
+        val width get() = right - left
+        val height get() = bottom - top
+        fun contains(x: Int, y: Int) = x in left until right && y in top until bottom
+    }
+
+    /**
+     * Mini's own red edge, banner and watcher (Ruling R-P5a): windows of the accessibility-overlay kind that belong to
+     * this app, found by its package, or, when their root cannot be read, by the title this run gave them. They are the
+     * owner's indicators, so they never make a picture refuse. Anything else of the app (the bot, its panel, a question)
+     * stays closed.
+     */
+    fun isOwnIndicator(w: WindowFacts, ownPkg: String, marker: String): Boolean =
+        w.accessibilityOverlay && (w.pkg == ownPkg || (w.pkg == null && w.title == marker))
+
+    /**
+     * The bot's bubble (Ruling R-P5b; pictures only, never gestures): the one window of the app that carries the bubble's
+     * own title this run, whose root is the app's or unreadable, that is not focused or active, and that is small (each
+     * side at most 30% of the display's short side). The bot's panel, which has no such title, is focusable and wide, and
+     * the question card, which is wide and holds the exact text of a send, never match: they stay closed.
+     */
+    fun isOwnBubble(w: WindowFacts, ownPkg: String, bubbleMarker: String, displayWidth: Int, displayHeight: Int): Boolean {
+        if (w.title != bubbleMarker || (w.pkg != null && w.pkg != ownPkg) || w.focused || w.active) return false
+        if (w.width <= 0 || w.height <= 0 || displayWidth <= 0 || displayHeight <= 0) return false
+        val cap = BUBBLE_MAX * minOf(displayWidth, displayHeight)
+        return w.width <= cap && w.height <= cap
+    }
+
+    /**
+     * A thin system bar (the status bar or the navigation bar, Ruling R-P5a): system UI, not focused, not the active
+     * window, and its short side at most 15% of the display's short side. The notification shade, quick settings and a
+     * heads-up are larger or focused, so they stay closed; with no size to go by it is not thin (refuse on doubt).
+     */
+    fun isThinBar(w: WindowFacts, displayWidth: Int, displayHeight: Int): Boolean {
+        if (w.pkg != SYSTEM_UI || w.focused || w.active) return false
+        if (w.width <= 0 || w.height <= 0 || displayWidth <= 0 || displayHeight <= 0) return false
+        return minOf(w.width, w.height) <= THIN_BAR * minOf(displayWidth, displayHeight)
+    }
+
+    /**
+     * Whether a window on screen makes a picture refuse: it is a closed place or cannot be judged, unless it is one of
+     * Mini's own indicators or a thin system bar. [never] null (list not readable) closes every app.
+     */
+    fun pictureBlocked(
+        w: WindowFacts,
+        never: Set<String>?,
+        displayWidth: Int,
+        displayHeight: Int,
+        ownPkg: String,
+        marker: String,
+        bubbleMarker: String,
+    ): Boolean {
+        if (isOwnIndicator(w, ownPkg, marker)) return false
+        if (isOwnBubble(w, ownPkg, bubbleMarker, displayWidth, displayHeight)) return false
+        if (isThinBar(w, displayWidth, displayHeight)) return false
+        return why(w.pkg, never) != null
     }
 
     // A word is whole when no letter or digit touches it: "send_button" has the word send, "sender" does not.

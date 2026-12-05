@@ -38,6 +38,10 @@ object Approvals {
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
+    /** When (uptime) a question was last answered: the owner's tap on it is not an interruption of control. */
+    @Volatile var lastAnsweredAt: Long = -100_000L
+        private set
+
     /**
      * Puts a question to the owner: [who] is "Mini" or "Your PC". [answer] is called once, with the owner's tap, or with
      * false when [until] passes or Stop comes. Returns the question's number.
@@ -66,18 +70,20 @@ object Approvals {
         // No answer in time is a no.
         val deadline = Runnable { answer(id, false, app) }
         synchronized(lock) { open[id] = Open(Question(id, who, question, until), answer, deadline) }
+        // The question may hold text from the screen (a message about to be sent, a chat's name), and a notification is read
+        // by any app with notification access, shows on an unlocked heads-up, and on a lock screen set to show everything.
+        // So no notification field carries it: only "Mini has a question", with No and Open (never Yes). The exact words are
+        // on the card over the screen and on Home, which come from [open], not from the notification, so they stay when the
+        // notification is swiped away; Yes takes only the owner's real finger there. Open needs the phone unlocked.
         val n = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_mini)
-            .setContentTitle("$who is asking")
-            .setContentText(question)
-            .setStyle(Notification.BigTextStyle().bigText(question))
+            .setContentTitle("Mini has a question")
+            .setContentText("Open Mini to read it.")
             .setCategory(Notification.CATEGORY_REMINDER)
             .setTimeoutAfter(ms)
             .setAutoCancel(true)
             .setContentIntent(openHome)
-            // The question holds no record content, so the lock screen can show it and its No.
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            // No works from the lock screen; Open needs the phone unlocked.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .addAction(Notification.Action.Builder(null, "No", no).build())
             .addAction(Notification.Action.Builder(null, "Open", openHome).setAuthenticationRequired(true).build())
             .build()
@@ -107,6 +113,7 @@ object Approvals {
     /** The owner's tap (or the deadline, or Stop): answered once, taken off the screen and out of the notifications. */
     fun answer(id: Int, yes: Boolean, context: Context) {
         val taken = synchronized(lock) { open.remove(id) } ?: return
+        lastAnsweredAt = android.os.SystemClock.uptimeMillis()
         main.removeCallbacks(taken.deadline)
         context.applicationContext.getSystemService(NotificationManager::class.java).cancel(id)
         try {

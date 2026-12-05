@@ -124,10 +124,10 @@ object UpdateLine {
     }
 }
 
-/** Whether a plugin version is 0.8.0 or later (the start script's rule). */
+/** Whether a plugin version is 0.10.0 or later (the start script's rule): the first with the phone's hands (look, act, set, send). */
 fun pluginKnowsThePhone(version: String?): Boolean {
     val m = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)").find(version ?: return false) ?: return false
-    return m.groupValues[1].toInt() > 0 || m.groupValues[2].toInt() >= 8
+    return m.groupValues[1].toInt() > 0 || m.groupValues[2].toInt() >= 10
 }
 
 sealed interface Reply {

@@ -18,13 +18,22 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object OwnWindows {
     private val views = CopyOnWriteArrayList<View>()
+    /** Windows that take no touch at all (the red edge): they are the app's own, but a gesture passes through them. */
+    private val passThrough = CopyOnWriteArrayList<View>()
     private val resumed = CopyOnWriteArrayList<Activity>()
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    /** Registers [view] (the root of a window the app added); the returned function takes it away again. */
-    fun add(view: View): () -> Unit {
-        views.addIfAbsent(view)
-        return { views.remove(view) }
+    /**
+     * Registers [view] (the root of a window the app added); the returned function takes it away again. A window that
+     * takes no touch ([touchable] false: the full-screen red edge) is kept apart: it is not a place a gesture must keep
+     * out of, or every gesture would be refused (Decision, Task 2). Every other window is.
+     */
+    fun add(view: View, touchable: Boolean = true): () -> Unit {
+        if (touchable) views.addIfAbsent(view) else passThrough.addIfAbsent(view)
+        return {
+            views.remove(view)
+            passThrough.remove(view)
+        }
     }
 
     /** Registers an activity of the app while it is resumed (its whole window); the returned function takes it away. */
@@ -56,6 +65,22 @@ object OwnWindows {
         return if (done.await(WAIT_MS, TimeUnit.MILLISECONDS)) out.get() else listOf(Rect(0, 0, EVERYWHERE, EVERYWHERE))
     }
 
+    /**
+     * Whether a gesture from (x1, y1) to (x2, y2) (a tap when they are the same) touches any of the app's own windows
+     * on its way: the path is sampled every few pixels. A gesture that does is refused (docs/03 > Approvals).
+     */
+    fun crosses(x1: Int, y1: Int, x2: Int, y2: Int): Boolean {
+        val own = rects()
+        if (own.isEmpty()) return false
+        val steps = maxOf(2, (Math.hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()) / SAMPLE_PX).toInt())
+        for (i in 0..steps) {
+            val x = x1 + (x2 - x1) * i / steps
+            val y = y1 + (y2 - y1) * i / steps
+            if (own.any { it.contains(x, y) }) return true
+        }
+        return false
+    }
+
     private fun measure(): List<Rect> {
         val where = IntArray(2)
         val found = ArrayList<Rect>()
@@ -67,6 +92,7 @@ object OwnWindows {
         return found
     }
 
+    private const val SAMPLE_PX = 8
     private const val WAIT_MS = 500L
     private const val EVERYWHERE = 100_000
 }

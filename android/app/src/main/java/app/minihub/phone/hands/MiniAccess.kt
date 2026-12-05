@@ -2,10 +2,13 @@ package app.minihub.phone.hands
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.graphics.Rect
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import app.minihub.phone.Phone
+import app.minihub.phone.overlay.ControlEdge
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -21,6 +24,9 @@ class MiniAccess : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Any change on screen moves the settle clock ([Control.waitSettled]); the app's own windows (the edge, the banner)
+        // do not, or the banner's step count would keep the screen from ever settling. Only the time is kept.
+        if (event != null && event.packageName?.toString() != packageName) lastChange = SystemClock.uptimeMillis()
         when (event?.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED -> follow()
             else -> {}
@@ -88,10 +94,32 @@ class MiniAccess : AccessibilityService() {
      */
     internal fun never(): Set<String>? = runCatching { Phone.get(this).never.allOrNull() }.getOrNull()
 
+    /** What the judge of a window looks at: its package (null when its root cannot be read), title, kind, place and focus. */
+    private fun facts(w: AccessibilityWindowInfo): Closed.WindowFacts {
+        val pkg = try {
+            w.root?.packageName?.toString()
+        } catch (e: RuntimeException) {
+            null
+        }
+        val r = Rect()
+        w.getBoundsInScreen(r)
+        return Closed.WindowFacts(
+            pkg = pkg,
+            title = w.title?.toString(),
+            accessibilityOverlay = w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY,
+            left = r.left, top = r.top, right = r.right, bottom = r.bottom,
+            focused = w.isFocused,
+            active = w.isActive,
+        )
+    }
+
     /**
-     * Whether any window on screen is a closed place, or cannot be judged: the list of windows cannot be read, a window
-     * has no readable root, or its package is closed. The keyboard is not judged. Every visible window counts, not only
-     * the active one (a split-screen pane, a picture-in-picture, a heads-up notification, Mini's own windows).
+     * Whether any window on screen makes a picture refuse: a closed place, or one that cannot be judged (an unreadable
+     * window list, a window with no readable root, an unreadable never list). The keyboard is not judged. Every visible
+     * window counts, not only the active one (a split-screen pane, a picture-in-picture, a heads-up notification, the
+     * bot, its panel and the question card), except Mini's own red edge, banner and watcher and the thin system bars
+     * (Ruling R-P5a, see [Closed.pictureBlocked]); the notification shade, any larger or focused system window, and
+     * anything unknown stay closed.
      */
     internal fun anyClosedWindow(never: Set<String>?): Boolean {
         val list = try {
@@ -100,16 +128,46 @@ class MiniAccess : AccessibilityService() {
             return true
         }
         if (list.isNullOrEmpty()) return true
+        val dm = resources.displayMetrics
         for (w in list) {
             if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
-            val pkg = try {
-                w.root?.packageName?.toString()
+            val f = try {
+                facts(w)
             } catch (e: RuntimeException) {
-                null
+                return true
             }
-            if (Closed.why(pkg, never) != null) return true
+            if (Closed.pictureBlocked(f, never, dm.widthPixels, dm.heightPixels, packageName, ControlEdge.marker, ControlEdge.bubbleMarker)) return true
         }
         return false
+    }
+
+    /**
+     * Why a tap or a swipe by coordinates may not touch (x, y): some window under that point is a closed place or cannot
+     * be judged, or it is the keyboard. Null when the point is over open places only. Mini's own indicators do not count
+     * (they are not touchable; the banner and the cards are kept out by [OwnWindows]); the system bars do (a tap in the
+     * navigation bar is an action, so the thin-bar exemption of a picture does not apply here). Any doubt is a closed answer.
+     */
+    internal fun closedAt(never: Set<String>?, x: Int, y: Int): String? {
+        val list = try {
+            windows
+        } catch (e: RuntimeException) {
+            return Closed.SYSTEM
+        }
+        if (list.isNullOrEmpty()) return Closed.SYSTEM
+        for (w in list) {
+            val r = Rect()
+            w.getBoundsInScreen(r)
+            if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue
+            if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return Closed.KEYBOARD
+            val f = try {
+                facts(w)
+            } catch (e: RuntimeException) {
+                return Closed.SYSTEM
+            }
+            if (Closed.isOwnIndicator(f, packageName, ControlEdge.marker)) continue
+            Closed.why(f.pkg, never)?.let { return it }
+        }
+        return null
     }
 
     /** Notes which app is in front (its package, nothing else from the event). */
@@ -136,9 +194,13 @@ class MiniAccess : AccessibilityService() {
         @Volatile var foreground: String? = null
             private set
 
+        /** When (uptime) the screen last changed in anything but Mini's own windows: [Control.waitSettled] waits for quiet. */
+        @Volatile var lastChange: Long = 0L
+            private set
+
         private val listeners = CopyOnWriteArrayList<(String?) -> Unit>()
 
-        /** What must end when the service goes (Task 2 puts `Control.serviceGone()` here). */
+        /** What must end when the service goes: [Control] puts `serviceGone()` here. */
         val goneHooks = CopyOnWriteArrayList<() -> Unit>()
 
         /** Told whenever the app in front changes (a package, or null when the service goes off); returns the way to stop being told. */
