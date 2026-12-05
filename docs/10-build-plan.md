@@ -51,6 +51,12 @@ code. Each has a pass mark and what happens if it fails. Run T1 first: it decide
   boards, the tile gallery, the command box, retention, export and import. The owner's checks are in
   `docs/superpowers/reports/2026-11-23-phases-2b-3-4.md`.
 
+- **Side job, Gemini voice and six helpers, built 2026-12-05 (Mini Bot 0.9.2, runtime 10), outside Phases 5 to 7.**
+  Gemini for talking only (Quick chat, Talk live), voice ID, undo, to-do, calendar heads-up, morning briefing, focus
+  and honest `Status:` lines, all PC only. Checks by hand not run yet; the owner's checklist and what was not
+  verified are in `docs/superpowers/reports/2026-12-05-gemini-voice-and-helpers.md`. Phase 5's runtime number
+  is now 11 and Phase 6's 12 (Phase 7 raises none), and the plans build on 0.9.2.
+
 Trials T1 and T6 touch the owner's daily phone. Agree a time with them, and read "Testing safely" below first.
 
 **Needs installing first**: the Rust toolchain and the Visual Studio C++ build tools on the PC (for T2); `nodejs`,

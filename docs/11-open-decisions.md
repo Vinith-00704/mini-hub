@@ -177,4 +177,9 @@ Not asked of the owner, because a sensible default existed. Each can be changed;
 
 ## Decided
 
-Nothing yet beyond what the plan itself records. Add entries as `YYYY-MM-DD: decision, and what changed`.
+Nothing yet beyond what the plan itself records and the entry below. Add entries as `YYYY-MM-DD: decision, and what changed`.
+
+- 2026-12-05: Google's Gemini may do talking only (typed Quick chat and the real-time Talk live) inside the Mini Bot
+  on the PC; everything real still goes to Mini's own Claude Code session. This is the one exception to "one brain,
+  no API key path", and it does not apply to the phone. The key is pasted into a git-ignored `.env` in the bot's data
+  folder and stored encrypted. Changed: `AGENTS.md` rule 3, `03` ("Gemini for talking only"), `09`.

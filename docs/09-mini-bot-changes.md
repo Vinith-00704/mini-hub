@@ -203,6 +203,33 @@ Anything real goes to Mini's own Claude Code session in the owner's own words, a
 before. The key, the calendar link and the voiceprint are kept only as Windows-encrypted files in the runtime's data
 folder (`03`, "Gemini for talking only"). On the phone the runtime leaves all of it off.
 
+As built (plugin 0.9.2, runtime `VERSION` 10, settings version 6; all in the plugin repository):
+
+- **The key** is given by pasting it after `GEMINI_API_KEY=` in `%APPDATA%\ClaudeMiniBot\.env` (git-ignored). The
+  runtime reads the file on its 15-second tick, stores the key encrypted for the Windows user, announces it once, and
+  empties the line. There is no key box in the bot and no command that takes the key. The Voice tab of Customize shows
+  whether a key is stored, **Check** (which lists the models the key can use) and **Remove**.
+- **Routes** (PC only; the phone answers `409`): the key, check, token, live-turn, voiceprint (enrol, fetch, forget)
+  and calendar-link routes answer only to the bot's own window (the overlay key). Switching voice ID off needs the
+  overlay key too, because forgetting the voiceprint and switching voice ID off both loosen a gate; "reset to my first
+  recording" only drops what was learned since, so the ordinary token may call it.
+- **Routing.** Typed messages go to Gemini first only while Quick chat is on; "Claude," at the start, attachments,
+  screenshots and slash commands go to Claude; so does everything while Claude is working or answered in the last
+  5 minutes. A spoken request goes to Claude only when the voice check says the owner spoke.
+- **Talk live** is a WebSocket from the overlay to Gemini's Live API, started by the menu or a shortcut, off at every
+  start, with the red microphone mark and a live ring the whole time. The runtime gives the overlay a short-lived token
+  where Google allows one, else the key itself for that one talk (never in an address or a log).
+- **Voice ID** runs in the overlay with sherpa-onnx (its C API, loaded by P/Invoke) and a CAM++ English speaker model,
+  installed by `/mini-bot speech install voiceid`.
+- **Six helpers**, all on the PC: undo, a to-do list, the calendar and a meeting heads-up, the morning briefing,
+  focus mode, and a `Status:` line on every Mini tool answer. Seven new tools for Mini's own session: `todo_add`,
+  `todo_list`, `todo_done`, `calendar_today`, `focus_start`, `focus_stop` and `mini_undo`. Their answers carry the
+  version gate (runtime 10 or later); an older runtime says to stop and start Mini.
+- **Settings.** A `voice` group and `hotkey.talkLive`; an older session's copy cannot erase them
+  (`keepWhatACopyCannotHold`). The hub and the phone app do not read any of it.
+- **Tests:** none added (the owner's rule); the existing suites stay green. The build report is
+  `superpowers/reports/2026-12-05-gemini-voice-and-helpers.md`, with what was and was not verified.
+
 ## Risks specific to these changes
 
 - **The plugin's mod system on Android is untested.** If the hooks do not load in Claude Code under Termux, the

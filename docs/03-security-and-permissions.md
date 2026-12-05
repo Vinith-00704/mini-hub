@@ -253,6 +253,7 @@ the only way to the phone.
 | Residual: Termux's own logs | Termux | At Termux's log level **Verbose** it logs the start command's standard input (the overlay key, the hands address and token); at **Debug** it logs the script's output (the runtime's token). If Termux cannot hand the answer back to the app (the app was force-stopped during a start) and its plugin error notifications are on, the notification's report holds the same. The default level, **Normal**, logs neither: keep Termux at Normal. The setup screen checks it (Task 6 of Phase 3). |
 | Residual: the moment after the phone runtime dies | Loopback | The proof and the keyed request after it are two connections. A program that takes the runtime's port in the milliseconds between them (after the runtime died) could get one keyed request: the overlay key and the runtime's token, which then fit no runtime, since every start makes new ones. Accepted as residual risk. |
 | Residual: the phone's copy of Mini Bot | `~/.mini/plugin` in Termux | The first clone and every Update Mini Bot take the head of the Mini Bot repository's default branch, checked only by HTTPS and git, not pinned or signed. That code runs as Mini's runtime and plugin, next to the keys. Accepted as residual risk: the repository is the owner's own. |
+| The Gemini key, the calendar's private link, the voiceprint (Mini Bot 0.9.2, PC only) | Files encrypted for the current Windows user in `%APPDATA%\ClaudeMiniBot` (`secrets`, `voice`) | Never in settings, state, logs, git or Claude's context. The key arrives through `%APPDATA%\ClaudeMiniBot\.env` (git-ignored), which Mini empties once it has stored the key (see "Gemini for talking only"). |
 | The phone app's signing key | A keystore file outside the repository or in `local/`, with its passwords in an ignored properties file | Losing it means the next version cannot be installed over the old one |
 
 Logs never contain a secret, a message body, a mail body, or a full phone number or address: the logger redacts
@@ -276,8 +277,25 @@ for talking only, and for nothing else.
 - **The key and the other secrets:** the Gemini key, the calendar's private link and the voiceprint are kept only as
   files encrypted for the current Windows user, in the bot's data folder (`%APPDATA%\ClaudeMiniBot`), outside every
   repository. They are never in settings (which are synced into sessions), state, logs, notices, error text, git or
-  Claude's context. The key is given once, in the bot's Customize window, never in a chat or a command. Voice
-  gets a short-lived token, not the key, where Gemini allows it.
+  Claude's context. Windows encryption protects them from other Windows accounts and from a copied file, not from a
+  program running as the owner.
+- **How the key is given (2026-12-05, the owner's choice):** by pasting it after `GEMINI_API_KEY=` in
+  `%APPDATA%\ClaudeMiniBot\.env`, a file the bot makes and `.gitignore` covers. The runtime reads it on its
+  15-second tick, stores the key encrypted, blanks the line and says so once in the bot. So the key is plain text in
+  that file for a short while, and only there. There is no key box in the bot and no command or chat takes the key.
+  The routes that store or remove it answer only to the bot's own window. Consent is still separate: the key alone
+  switches nothing on; Quick chat and Talk live each need the owner's own click on a card.
+- **Voice gets a short-lived token, not the key,** where Gemini allows it; when the key cannot make one, the bot
+  holds the key in memory for that one talk and sends it in a header, never in an address.
+- **Voice ID is a lock on the door, not a vault.** Once a voiceprint exists, a spoken request from a voice that is
+  not the owner's, or that cannot be told, is refused by the runtime, not by Gemini: no request reaches Claude and no
+  helper acts. It narrows what is allowed and never skips a permission question; a recording or an AI copy of the
+  owner's voice could fool it, and a cold or a noisy room can make it miss. It refuses on doubt, so it will sometimes
+  refuse the owner. Only the owner's click in the bot can switch it off or forget the voiceprint; nothing holding only
+  the runtime's token can. Typed messages count as the owner.
+- **Other safe-side limits:** undo never loosens a gate (never `assistant.permissions`, `computer.level`,
+  `blockedApps`, the safety switches or any trust grant); informational cards (heads-ups, the briefing) never delay
+  a question that needs an answer; the to-do window is kept out of every screen capture.
 - **The phone** is not part of this: the plugin leaves these parts off there.
 
 ## The network
