@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Mini's accessibility service (docs/08 > What it asks Android for). The owner turns it on in Android's own settings;
+  nothing in the app does. Events only tell it which app is in front; nothing from an event is stored or logged.
+  It is not an accessibility tool, so Mini's own approval cards stay hidden from it (Android 14 and later).
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/access_description"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="100"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:canTakeScreenshot="true"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:isAccessibilityTool="false" />

@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import app.minihub.phone.brain.RuntimeCard
+import app.minihub.phone.hands.OwnWindows
 import app.minihub.phone.ui.look.ButtonKind
 import app.minihub.phone.ui.look.Look
 import app.minihub.phone.ui.look.Tokens
@@ -158,8 +159,15 @@ class Overlay(private val context: Context, private val actions: Actions) {
         softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
     }
 
+    // What is on screen now, and what is wanted: over an app on the owner's never list the bot and its panel are taken
+    // off screen (cover) and come back when the app leaves, if they are still wanted.
     private var bubbleShown = false
     private var panelShown = false
+    private var bubbleWanted = false
+    private var panelWanted = false
+    private var covered = false
+    private var ownBubble: (() -> Unit)? = null
+    private var ownPanel: (() -> Unit)? = null
 
     /** What the service last said the bot is doing; a waiting question from Mini or its runtime shows over it. */
     private var base = SpriteView.State.Idle
@@ -169,31 +177,76 @@ class Overlay(private val context: Context, private val actions: Actions) {
     private var announcement: String? = null
     private var statusText = ""
 
-    val isShown: Boolean get() = bubbleShown
+    /** The bot is wanted on screen (it may be covered for now, over a never app). */
+    val isShown: Boolean get() = bubbleWanted
 
     fun show() {
-        if (bubbleShown) return
+        bubbleWanted = true
+        addBubble()
+    }
+
+    private fun addBubble() {
+        if (covered || bubbleShown || !bubbleWanted) return
         wm.addView(sprite, bubbleParams)
         bubbleShown = true
+        ownBubble = OwnWindows.add(sprite)
         bindDrag()
     }
 
-    fun hideAll() {
-        closePanel()
+    private fun removeBubble() {
+        ownBubble?.invoke()
+        ownBubble = null
         if (bubbleShown) runCatching { wm.removeView(sprite) }
         bubbleShown = false
     }
 
+    fun hideAll() {
+        closePanel()
+        bubbleWanted = false
+        removeBubble()
+    }
+
     fun openPanel() {
-        if (panelShown) return
+        // Over a never app the panel does not open (it would pop up when the owner leaves the app).
+        if (covered) return
+        panelWanted = true
+        addPanel()
+    }
+
+    private fun addPanel() {
+        if (covered || panelShown || !panelWanted) return
         panelParams.y = (bubbleParams.y - dp(40)).coerceAtLeast(dp(24))
         wm.addView(panel, panelParams)
         panelShown = true
+        ownPanel = OwnWindows.add(panel)
+    }
+
+    private fun removePanel() {
+        ownPanel?.invoke()
+        ownPanel = null
+        if (panelShown) runCatching { wm.removeView(panel) }
+        panelShown = false
     }
 
     fun closePanel() {
-        if (panelShown) runCatching { wm.removeView(panel) }
-        panelShown = false
+        panelWanted = false
+        removePanel()
+    }
+
+    /**
+     * Over an app on the owner's never list the bot and its panel go off screen, and come back (if still wanted) when
+     * the app leaves. Questions, the red edge and the chips are other windows and stay.
+     */
+    fun cover(on: Boolean) {
+        if (on == covered) return
+        covered = on
+        if (on) {
+            removePanel()
+            removeBubble()
+        } else {
+            addBubble()
+            addPanel()
+        }
     }
 
     /** The panel's status line. Empty shows the last announcement, if there is one, until the next comes. */

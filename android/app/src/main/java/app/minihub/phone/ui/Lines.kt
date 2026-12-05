@@ -36,7 +36,16 @@ object Lines {
     private val DIGITS = Regex("""\b\d{4,8}\b""")
 
     /** One-time codes are hidden in lists: when the text speaks of a code, every 4 to 8 digit number shows as dots. The full text shows when the row is tapped. */
-    fun mask(text: String): String = if (CODE_WORD.containsMatchIn(text)) DIGITS.replace(text, "••••••") else text
+    fun mask(text: String): String = if (mentionsCode(text)) maskCodes(text) else text
+
+    /** Whether the text speaks of a one-time code. */
+    fun mentionsCode(text: String): Boolean = CODE_WORD.containsMatchIn(text)
+
+    /** Every 4 to 8 digit number as dots. */
+    fun maskCodes(text: String): String = DIGITS.replace(text, "••••••")
+
+    /** Whether the text is only a 4 to 8 digit number (a code on a line of its own). */
+    fun isBareCode(text: String): Boolean = DIGITS.matchEntire(text.trim()) != null
 
     private val KIND =mapOf("call" to "Call", "sms" to "Message", "chat" to "Message", "notification" to "Notification", "device_state" to "Phone state", "app_usage" to "App use", "mini_action" to "Mini")
 

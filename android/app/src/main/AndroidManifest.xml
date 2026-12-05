@@ -90,6 +90,22 @@
             </intent-filter>
         </service>
 
+        <!-- Mini's hands: reads the screen and uses the phone one step at a time, only after the owner turns it on in
+             Android's accessibility settings (nothing here or in the app turns it on). It never acts in the Mini app,
+             Termux, Android's settings, password managers or the owner's never list (docs/08 > The hands endpoint). -->
+        <service
+            android:name=".hands.MiniAccess"
+            android:exported="true"
+            android:label="Mini"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/mini_access" />
+        </service>
+
         <receiver
             android:name=".brain.TermuxResultReceiver"
             android:exported="false" />

@@ -152,8 +152,8 @@ Rules:
   "This question has expired. Ask Mini again." instead of doing nothing.
 - "Always allow this" is offered only for `act` actions, sets that scope's grant to **on**, and says so. It is never
   offered for `important` actions.
-- The phone app's accessibility service refuses to tap anything in the phone app's own windows, so Mini cannot
-  approve its own request by controlling the phone.
+- The accessibility service never acts in the Mini app's own windows, in Termux, in Android's settings or system
+  screens or consent dialogs, or in a password manager, and a gesture it makes never counts as the owner's Yes (`08`).
 
 ## The audit log
 

@@ -51,7 +51,7 @@ once on first launch. Turning the thing off stops using the permission.
 | `READ_CONTACTS` | Names for SMS senders | Asked from its own button ("Allow contacts"), not with `READ_SMS`. Used only on the phone, to put a name to a number |
 | Notification access | Chat messages and other notifications | A settings screen. The owner chooses which apps are included. |
 | Usage access | Time per app | A settings screen |
-| Accessibility service | Reading the screen and controlling the phone | A settings screen. Android may first require "Allow restricted settings" for an app installed by hand. Off until the owner wants Mini to use the phone. |
+| Accessibility service (`MiniAccess`) | Reading the screen and controlling the phone, one step at a time | Off until the owner turns it on in Android's own accessibility settings; nothing in the app, and no command, turns it on. Permissions has a card "Mini's hands" with **Open accessibility settings** (Mini's own page where this Android has one, else the list) and, while it is on, **Turn the service off** (turning it back on is again the owner's). Android may first say the setting is restricted for an app installed by hand: open Mini's app info, tap the three dots, Allow restricted settings, then try again. Its events only tell which app is in front; nothing from an event is stored or logged. It declares itself not an accessibility tool, so Mini's own question cards stay hidden from it. |
 | `RECORD_AUDIO` | Voice | Used only while the Talk sheet is on screen, after the owner tapped Talk, with the sheet, the bot's "listening" and Android's own microphone dot showing it. Asked for from the sheet ("Mini hears you only while this sheet is open.") or from the Brain screen's Allow, never by code |
 | `CAMERA` | Scanning the pairing code | Only on the pairing screen |
 | `SEND_SMS`, `CALL_PHONE` | Sending an SMS and placing a call for Mini | Asked for only when the owner turns on "sending replies and SMS". Every use still asks. |
@@ -85,8 +85,10 @@ Not asked for: location (until a later phase, if the owner wants it), storage, t
   and refuses tool calls and commands from the PC until the owner starts it again on the phone. When linked, it
   offers "Stop on my PC too". A stop sent from the PC does the same and shows "Stopped from your PC". The record
   goes on unless the owner also turns collecting off.
-- The bot hides itself automatically over apps on a list the owner keeps (banking, payments), and the
-  accessibility service does nothing in those apps.
+- The bot hides itself automatically over apps on the owner's never list (banking, payments): the bubble and the panel go
+  off screen and come back when the app is left. Questions, the red edge and the chips stay. Only the accessibility
+  service can tell which app is in front, so **with the service off the bot cannot know and does not hide**; the
+  never list says so. The service does nothing in those apps either.
 - States shown by the pose and a small outlined tag under the crab ("listening" in red, "needs you" in the accent,
   "thinking", "working", "asleep"; nothing while it rests): resting (it blinks and glances), listening (arms up),
   thinking (the eyes look around), working (the feet alternate and the right arm goes up and down), **needs you** (arms
@@ -375,10 +377,30 @@ Rules, on top of `03`:
   by the owner during control pauses it.
 - **Control has limits.** A task ends after a number of steps or minutes the owner sets (defaults 60 steps, 10
   minutes), as on the PC.
-- **Some places are closed.** The accessibility service never acts in: the phone app itself, Android's settings
-  pages for permissions, accessibility, security, accounts and developer options, password managers, and the apps
-  on the owner's "never" list (banking and payment apps are suggested when the list is first shown). It does not
-  read password fields.
+- **Some places are closed** (`hands/Closed.kt`, fixed in code, checked before every read and every step). The
+  accessibility service never reads or acts in: the Mini app's own windows (every window it adds, and the packages
+  `app.minihub.phone` and `app.minihub.phone.trial`); Termux and its add-ons (`com.termux` and any package starting
+  `com.termux.`), where Mini's own Claude Code session runs; all of Android's settings and permission screens
+  (`com.android.settings`, `com.android.permissioncontroller`, `com.google.android.permissioncontroller`,
+  `com.android.packageinstaller`, `com.google.android.packageinstaller`); the system UI (`com.android.systemui`: the
+  notification shade, quick settings, the lock screen); Google Play services' own windows (`com.google.android.gms`:
+  accounts, passwords, payments); the password managers Bitwarden, 1Password, LastPass, Dashlane, KeePass2Android,
+  KeePassDX and Proton Pass; the windows where Android itself asks the owner for a grant or pairs something (the
+  package `android`, the VPN consent dialog, the app chooser, managed provisioning, Bluetooth pairing) and any package
+  whose name contains `permissioncontroller`, `packageinstaller` or `vpndialogs`; and every app on the owner's
+  **never list**. A window whose package is not known is closed too, and **when the never list cannot be read every app
+  is closed** ("Mini could not read your never list, so it treats every app as closed"). No password field is ever read (the line says `password field (hidden)`) or typed into. A closed place
+  is read as nothing. A picture of the screen is refused, whole, while **any** window on screen is closed or cannot be judged
+  (a split-screen pane, a picture-in-picture, a heads-up notification, the Mini app's own windows and question card,
+  an unreadable window list): nothing is blacked out. What is kept of a read is only its numbered nodes, until the next
+  read, the service going off, or the end of a control task; the screen's text is never kept.
+- **The never list** (`consent/NeverApps.kt`, the Permissions card "Apps Mini never uses"): made the first time it is
+  read, with every installed launchable app ticked whose package is a known banking or payment app (Google Pay,
+  Paytm, PhonePe, BHIM, SBI, HDFC, ICICI, Axis, Kotak, PayPal, Google Wallet, Samsung Pay) or whose name has one of
+  the words bank, banking, pay, wallet, UPI, money, finance, credit, loan, invest, trading, stocks or crypto. The owner
+  adds and removes apps; a suggestion only ever closes more. An app installed later that fits is ticked the next time
+  the list is opened, once: one the owner has seen and unticked is not ticked again. The screen shows the always
+  closed places first, then every launchable app except Mini with a switch and a "suggested" mark.
 - **Sending always asks**, showing the exact text and the recipient.
 - **Buying always asks.** A screen that looks like a payment or a purchase confirmation (by the app, and by words
   on the button) turns the next tap into an `important` action.

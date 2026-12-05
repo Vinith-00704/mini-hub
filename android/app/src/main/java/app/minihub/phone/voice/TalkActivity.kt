@@ -19,6 +19,7 @@ import app.minihub.phone.MiniService
 import app.minihub.phone.Phone
 import app.minihub.phone.brain.BrainKeeper
 import app.minihub.phone.brain.BrainState
+import app.minihub.phone.hands.OwnWindows
 import app.minihub.phone.overlay.SpriteView
 import app.minihub.phone.ui.look.ButtonKind
 import app.minihub.phone.ui.look.Look
@@ -49,6 +50,7 @@ class TalkActivity : Activity() {
     private var askingPermission = false
     private var ended = false
     private var unlisten: (() -> Unit)? = null
+    private var ownWindow: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,8 +71,16 @@ class TalkActivity : Activity() {
         start()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The Talk sheet is the app's own window: Mini's hands never act in it (hands/OwnWindows).
+        ownWindow = OwnWindows.resumed(this)
+    }
+
     override fun onPause() {
         super.onPause()
+        ownWindow?.invoke()
+        ownWindow = null
         if (!askingPermission) end()
     }
 

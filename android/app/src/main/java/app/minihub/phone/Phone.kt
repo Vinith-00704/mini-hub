@@ -12,6 +12,7 @@ import app.minihub.phone.collect.DeviceStateCollector
 import app.minihub.phone.consent.Approvals
 import app.minihub.phone.consent.Audit
 import app.minihub.phone.consent.MiniGate
+import app.minihub.phone.consent.NeverApps
 import app.minihub.phone.consent.PhoneScopes
 import app.minihub.phone.consent.SharedPrefs
 import app.minihub.phone.consent.Switches
@@ -42,6 +43,8 @@ class Phone private constructor(context: Context) {
     val record = Record(db, switches)
     val audit = Audit(db)
     val hubs = HubStore(app)
+    /** The apps Mini never reads or acts in, and over which the bot hides (docs/03, docs/08). */
+    val never = NeverApps(app, SharedPrefs(app, "never"))
     /** How the PC's bot looks, as the hub last sent it ("mini-look"; the app's own theme is "look"). */
     val looks = LookStore(SharedPrefs(app, "mini-look"))
     val appVersion: String = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "0"

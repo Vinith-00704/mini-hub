@@ -15,6 +15,7 @@ import android.widget.Toast
 import app.minihub.phone.Phone
 import app.minihub.phone.consent.Approvals
 import app.minihub.phone.consent.Question
+import app.minihub.phone.hands.OwnWindows
 import app.minihub.phone.ui.Kit
 import app.minihub.phone.ui.Tone
 import app.minihub.phone.ui.look.Look
@@ -177,6 +178,7 @@ class ApprovalCard(private val context: Context) {
     private var view: LinearLayout? = null
     private var shownId = -1
     private var more: TextView? = null
+    private var own: (() -> Unit)? = null
 
     private val params = WindowManager.LayoutParams(
         context.resources.displayMetrics.widthPixels - 2 * k.dp(16),
@@ -203,9 +205,13 @@ class ApprovalCard(private val context: Context) {
         setMore(more)
         // Without "Display over other apps" Android refuses the window: the notification still shows.
         if (runCatching { wm.addView(card, params) }.isFailure) hide()
+        // A gesture of Mini's never crosses the card (hands/OwnWindows).
+        else own = OwnWindows.add(card)
     }
 
     fun hide() {
+        own?.invoke()
+        own = null
         view?.let { runCatching { wm.removeView(it) } }
         view = null
         more = null

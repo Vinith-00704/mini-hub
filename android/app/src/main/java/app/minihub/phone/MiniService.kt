@@ -27,6 +27,7 @@ import app.minihub.phone.brain.StateReader
 import app.minihub.phone.brain.Termux
 import app.minihub.phone.consent.Approvals
 import app.minihub.phone.consent.SharedPrefs
+import app.minihub.phone.hands.MiniAccess
 import app.minihub.phone.link.LinkStatus
 import app.minihub.phone.overlay.ApprovalCard
 import app.minihub.phone.overlay.Overlay
@@ -62,6 +63,8 @@ class MiniService : Service(), Overlay.Actions {
     private var unlistenApprovals: (() -> Unit)? = null
     private var unlistenTalk: (() -> Unit)? = null
     private var unlistenLook: (() -> Unit)? = null
+    private var unlistenForeground: (() -> Unit)? = null
+    private var unlistenNever: (() -> Unit)? = null
     private val onStopFromPc: () -> Unit = { main.post { stopFromPc() } }
 
     // A prompt of ours is being followed, a state check is out, and the runtime's questions the owner has just answered
@@ -99,6 +102,11 @@ class MiniService : Service(), Overlay.Actions {
         keeper = BrainKeeper(this, phone, SharedPrefs(this, "brain"), ::brainChanged)
         phone.keeper = keeper
         phone.link.stopFromPc.add(onStopFromPc)
+        // The bot hides over the owner's never apps while the accessibility service says which app is in front. The
+        // never list is made once, here, off the main thread.
+        unlistenForeground = MiniAccess.onForeground { main.post { if (alive) followForeground() } }
+        unlistenNever = phone.never.onChange { main.post { if (alive) followForeground() } }
+        watcher.execute { phone.never.all() }
         // A question for the owner shows over other apps whether or not the bot is shown.
         unlistenApprovals = Approvals.onChange { main.post { syncCard() } }
         // The Talk sheet listening: the bot shows it, and the notification says it first.
@@ -149,8 +157,19 @@ class MiniService : Service(), Overlay.Actions {
         return START_NOT_STICKY
     }
 
+    /**
+     * Over an app on the owner's never list the bot and its panel are off screen; they come back when the app leaves.
+     * Only the accessibility service knows which app is in front, so with it off the bot cannot hide (docs/08). Questions,
+     * the red edge and the chips are other windows and stay.
+     */
+    private fun followForeground() {
+        val pkg = MiniAccess.foreground
+        overlay.cover(botOn && pkg != null && pkg in phone.never.all())
+    }
+
     private fun showBot() {
         if (!botOn) return
+        followForeground()
         if (Settings.canDrawOverlays(this)) overlay.show()
         keeper.shown(overlay.isShown)
         goForeground()
@@ -529,6 +548,8 @@ class MiniService : Service(), Overlay.Actions {
         unlistenApprovals?.invoke()
         unlistenTalk?.invoke()
         unlistenLook?.invoke()
+        unlistenForeground?.invoke()
+        unlistenNever?.invoke()
         runCatching { unregisterReceiver(screenChanged) }
         phone.collectors.stop()
         // A question still waiting keeps its notification; its deadline answers no.

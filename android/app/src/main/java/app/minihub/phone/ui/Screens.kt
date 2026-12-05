@@ -35,6 +35,7 @@ import app.minihub.phone.collect.Need
 import app.minihub.phone.consent.Approvals
 import app.minihub.phone.consent.Grant
 import app.minihub.phone.consent.PhoneScopes
+import app.minihub.phone.hands.MiniAccess
 import app.minihub.phone.link.Frame
 import app.minihub.phone.overlay.CountdownView
 import app.minihub.phone.overlay.QuestionShift
@@ -392,10 +393,32 @@ class PermissionsScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
         card.addView(k.button(button, small = true) { a.askFor(permission) }, k.wrap(top = 6))
     }
 
+    /**
+     * "Mini's hands": the accessibility service. Android's own settings turn it on, and only the owner does; this card
+     * opens the page and says how, and turns the service off again (turning it back on is again the owner's).
+     */
+    private fun hands(into: LinearLayout) {
+        val on = MiniAccess.running
+        val card = k.card("Mini's hands", lookTag(a, if (on) "On" else "Off", if (on) TagTone.Ok else TagTone.Muted, pill = true))
+        if (on) {
+            card.addView(k.muted("On. Mini uses it only when you allow it below, and never in the places listed under Never.", 13f), k.gap(4))
+            card.addView(k.button("Turn the service off", small = true) {
+                MiniAccess.on?.disableSelf()
+                a.later(300)
+            }, k.wrap(top = 10))
+        } else {
+            card.addView(k.muted("Mini can read the screen and use the phone only through Android's accessibility service, which you turn on yourself.", 13f), k.gap(4))
+            card.addView(k.button("Open accessibility settings", small = true) { a.openAccessibility() }, k.wrap(top = 10))
+            card.addView(k.text("If Android says this setting is restricted: open Mini's app info, tap ⋮, Allow restricted settings, then try again.", 11f, color = Tone.INK3), k.gap(6))
+        }
+        into.addView(card, k.gap(12))
+    }
+
     override fun build(into: LinearLayout) {
         val s = phone.switches
         into.addView(k.muted("Everything starts off. This phone's switches always win: your PC can only ask.", 14f))
         into.addView(k.muted("Mini on this phone is what Mini's session in Termux may read here. Ask means a question on this phone each time.", 14f), k.gap(6))
+        hands(into)
         for (scope in PhoneScopes.ALL) {
             val card = k.card(scope.label)
             if (scope.kind == "important") card.addView(k.text("Always asks first, every time.", 12f, color = Tone.WARN), k.gap(2))
@@ -417,14 +440,27 @@ class PermissionsScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
                 card.addView(k.muted("Also needs Collect on for ${by.label}.", 12f), k.gap(2))
             }
             grantRow("Mini on this phone", s.mini(scope.id)) { s.setMini(scope.id, it) }
-            if (scope.id in MINI_READS) {
-                if (!s.collect(scope.id)) card.addView(k.muted("Collect is off, so there is nothing for Mini to read.", 12f), k.gap(2))
-            } else if (scope.id != PhoneScopes.STATUS) {
-                card.addView(k.muted("Mini cannot use this on the phone yet.", 12f), k.gap(2))
+            when (scope.id) {
+                in MINI_READS -> if (!s.collect(scope.id)) card.addView(k.muted("Collect is off, so there is nothing for Mini to read.", 12f), k.gap(2))
+                PhoneScopes.STATUS -> {}
+                "phone.screen.read" -> if (!MiniAccess.running) card.addView(k.muted(NEEDS_SERVICE, 12f), k.gap(2))
+                "phone.control" -> {
+                    if (!MiniAccess.running) card.addView(k.muted(NEEDS_SERVICE, 12f), k.gap(2))
+                    card.addView(k.muted("A red edge shows while Mini is in control. Your touch pauses it; Stop ends it.", 12f), k.gap(2))
+                }
+                "phone.reply" -> card.addView(k.muted("Every send asks you on this phone first, with the exact text.", 12f), k.gap(2))
+                else -> card.addView(k.muted("Mini cannot use this on the phone yet.", 12f), k.gap(2))
             }
             if (!scope.phoneOnly) grantRow("From my PC", s.pc(scope.id)) { s.setPc(scope.id, it) }
             into.addView(card, k.gap(12))
         }
+
+        val never = k.card("Apps Mini never uses")
+        val neverRow = k.row()
+        neverRow.addView(k.muted("Banking and payment apps are suggested. Mini never reads or acts in these, and the bot hides over them.", 13f), k.fill())
+        neverRow.addView(k.button("Choose", small = true) { a.open("never") }, k.wrap().apply { marginStart = k.dp(8) })
+        never.addView(neverRow, k.gap(4))
+        into.addView(never, k.gap(12))
 
         val lock = k.card("Only change these on the phone")
         val row = k.row()
@@ -460,7 +496,9 @@ class PermissionsScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
 /** What Mini's phone_read can read now; Phone status has its own tool (phone_status). */
 private val MINI_READS = setOf("phone.calls.read", "phone.messages.read", "phone.notifications.read")
 
-private const val WHY = "Mini reads this only while Collect is on, and keeps it on this phone until it goes to your PC."
+private const val NEEDS_SERVICE = "Needs Mini's accessibility service (above)."
+
+private const val WHY ="Mini reads this only while Collect is on, and keeps it on this phone until it goes to your PC."
 
 /** Hub: pair (scan, or type the address and code), the paired hub, Sync now, Forget this hub. */
 class HubScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {

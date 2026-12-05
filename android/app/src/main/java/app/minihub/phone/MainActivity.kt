@@ -2,8 +2,12 @@ package app.minihub.phone
 
 import android.Manifest
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import app.minihub.phone.hands.MiniAccess
+import app.minihub.phone.hands.OwnWindows
+import app.minihub.phone.ui.NeverScreen
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
@@ -56,6 +60,7 @@ class MainActivity : Activity() {
     private var current = "home"
     private val screens = HashMap<String, Screen>()
     private val unlisten = ArrayList<() -> Unit>()
+    private var ownWindow: (() -> Unit)? = null
 
     /** A pairing under way: its words once shown, or what went wrong. */
     class Pairing(val pairer: Pairer) {
@@ -147,7 +152,9 @@ class MainActivity : Activity() {
         unlisten += phone.onChange(again)
         unlisten += phone.audit.onChange(again)
         unlisten += phone.collectors.onChange(again)
-        // A permission granted or taken away in Android's settings shows when the owner comes back.
+        // The app's own screen is in front: Mini's hands never act in it (hands/OwnWindows).
+        ownWindow = OwnWindows.resumed(this)
+        // A permission granted or taken away in Android's settings (accessibility too) shows when the owner comes back.
         forgetGranted()
         phone.collectors.refresh()
         refresh()
@@ -156,6 +163,8 @@ class MainActivity : Activity() {
     override fun onPause() {
         unlisten.forEach { it() }
         unlisten.clear()
+        ownWindow?.invoke()
+        ownWindow = null
         // Text shown in full for now (a one-time code) is hidden again when the owner leaves the app.
         screens[current]?.left()
         super.onPause()
@@ -180,13 +189,14 @@ class MainActivity : Activity() {
                 "record" -> RecordScreen(this, phone)
                 "permissions" -> PermissionsScreen(this, phone)
                 "apps" -> AppsScreen(this, phone)
+                "never" -> NeverScreen(this, phone)
                 "hub" -> HubScreen(this, phone)
                 "brain" -> BrainScreen(this, phone)
                 else -> HomeScreen(this, phone)
             }
         }
-        // The record and apps screens keep their search box while typing; they refresh their own list.
-        if ((current == "record" || current == "apps") && content.childCount > 0 && content.findFocus() != null) return
+        // The record, apps and never screens keep their search box while typing; they refresh their own list.
+        if ((current == "record" || current == "apps" || current == "never") && content.childCount > 0 && content.findFocus() != null) return
         titleView.text = s.title
         content.removeAllViews()
         s.build(content)
@@ -231,7 +241,7 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        if (current == "apps") open("permissions") else if (current != "home") open("home") else super.onBackPressed()
+        if (current == "apps" || current == "never") open("permissions") else if (current != "home") open("home") else super.onBackPressed()
     }
 
     // --- The record's permissions: each only from a button the owner presses; nothing is granted by code ---
@@ -272,6 +282,21 @@ class MainActivity : Activity() {
             startActivity(detail)
         } catch (e: RuntimeException) {
             openSetting(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+    }
+
+    /**
+     * Android's accessibility settings, on Mini's own service when this Android has a page for it. The owner turns the
+     * service on there; nothing in the app does.
+     */
+    fun openAccessibility() {
+        val service = ComponentName(this, MiniAccess::class.java)
+        // Android's own details page for one service (the platform has the action, the SDK does not name it).
+        val detail = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, service.flattenToString())
+        try {
+            startActivity(detail)
+        } catch (e: RuntimeException) {
+            openSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }
 

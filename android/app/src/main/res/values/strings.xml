@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What Android's accessibility settings page says about Mini's service (docs/08 > What it asks Android for). -->
+    <string name="access_description">Lets Mini read the screen and use the phone for you, one step at a time, only when you allow it in the Mini app. A red edge shows whenever Mini is in control. Mini never acts in the Mini app, Termux, Android\'s settings, password managers or the apps on your never list.</string>
+</resources>
