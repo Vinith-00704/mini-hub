@@ -380,6 +380,7 @@ version) says "This tile is not in this version." and can still be moved or remo
 | `mail` | Mail | Recent mail | 6 x 3 | 3 x 2 | Which account (or all), unseen only |
 | `approvals` | Waiting for you | Waiting approvals with Yes and No: the "Waiting for you" tile | 4 x 2 | 3 x 2 | n/a |
 | `quick-actions` | Quick actions | Buttons the owner defines: an action or a prompt for Mini | 6 x 1 | 2 x 1 | The buttons: up to 8, each with a label |
+| `now-playing` | Now playing | What is playing on this PC and on the phone, one row each, with previous, play/pause and next | 6 x 2 | 3 x 1 | n/a |
 | `note` | Note | A text note | 3 x 2 | 2 x 1 | The text (at most 2,000 characters) |
 | `clock` | Clock | Time and date | 2 x 1 | 2 x 1 | Hours (as Windows does, 12-hour, 24-hour), seconds, date |
 

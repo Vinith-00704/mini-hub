@@ -12,6 +12,7 @@ import { MessagesTile } from './messages.tsx'
 import { MiniActivityTile } from './mini-activity.tsx'
 import { MiniTile } from './mini.tsx'
 import { NoteTile } from './note.tsx'
+import { NowPlayingTile } from './now-playing.tsx'
 import { NotificationsTile } from './notifications.tsx'
 import { QuickActionsTile } from './quick-actions.tsx'
 import { TodayTile } from './today.tsx'
@@ -54,6 +55,7 @@ export const WIDGETS: Record<string, WidgetDef> = Object.fromEntries(
     def('mail', 'Mail', 'Recent mail.', [6, 3], [3, 2], s => <MailTile settings={s} />),
     def('approvals', 'Waiting for you', 'What Mini asked to do, with Yes and No.', [4, 2], [3, 2], () => <WaitingTile />),
     def('quick-actions', 'Quick actions', 'Buttons of your own: send Mini a prompt or run an action.', [6, 1], [2, 1], s => <QuickActionsTile settings={s} />),
+    def('now-playing', 'Now playing', 'What is playing on your PC and phone, with buttons.', [6, 2], [3, 1], () => <NowPlayingTile />),
     def('note', 'Note', 'A note you write yourself.', [3, 2], [2, 1], s => <NoteTile settings={s} />),
     def('clock', 'Clock', 'The time and the date.', [2, 1], [2, 1], s => <ClockTile settings={s} />),
   ].map(d => [d.type, d]),

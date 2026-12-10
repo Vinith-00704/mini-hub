@@ -25,6 +25,28 @@ export type MiniState = {
   card?: { kind: string; text: string }
   permissions?: Record<string, boolean>
   assistant?: { status?: string }
+  music?: MiniMusic
+}
+/** One player on the PC or the phone. Titles are other programs' text: shown as plain text only. */
+export type MiniMusicRow = {
+  device: 'pc' | 'phone'
+  app: string
+  title: string
+  artist: string
+  status: 'playing' | 'paused' | 'stopped'
+  can: { play: boolean; pause: boolean; next: boolean; previous: boolean }
+  current: boolean
+}
+/** What the bot says is playing; `phone` says how the phone's side stands and `phoneNote` is one plain sentence when it is not 'ok'. */
+export type MiniMusic = {
+  on: boolean
+  show: boolean
+  control: boolean
+  failed: boolean
+  spotify: boolean
+  phone: 'ok' | 'off' | 'unlinked' | 'needs-access' | 'hub-down'
+  phoneNote: string
+  now: MiniMusicRow[]
 }
 export type Turn = { id: string; text: string; reply?: string; partial: boolean; isError: boolean; at: number }
 /** What Mini asked to do, and what exactly: `action` is "connector.name" and `args` are the arguments as they will be run. */

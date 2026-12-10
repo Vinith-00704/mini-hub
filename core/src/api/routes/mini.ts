@@ -43,11 +43,24 @@ export function miniRoutes(app: FastifyInstance, hub: Hub): void {
     }
   }
 
+  // The buttons of the now-playing tile for this PC's player. The bot's own switch decides; its sentence is passed on as it is.
+  // The phone's buttons do not come here: they run the phone's own action.
+  app.post('/v1/mini/music/control', { config: { access: 'person' } }, async req => {
+    const { action } = musicControlBody.parse(req.body)
+    try {
+      return { text: await hub.mini.musicControl(action, 'pc') }
+    } catch (error) {
+      throw new ApiFailure(503, 'unavailable', error instanceof Error ? error.message : 'Mini is not running.')
+    }
+  })
+
   app.post('/v1/mini/start', { config: { access: 'person', audit: 'start-bot' } }, async () => reach(() => hub.mini.startBot()))
 
   app.post('/v1/mini/stop', { config: { access: 'person', audit: 'stop-bot' } }, async () => reach(() => hub.mini.stopBot()))
 }
 
 export const promptBody = z.object({ text: z.string().trim().min(1).max(4000), share: z.array(z.number().int().positive()).max(5).optional() })
+
+export const musicControlBody = z.object({ action: z.enum(['play', 'pause', 'next', 'previous']) }).strict()
 
 const KIND: Record<string, string> = { call: 'call', sms: 'message', chat: 'message', notification: 'notification', mail: 'mail' }

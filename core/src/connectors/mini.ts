@@ -27,6 +27,62 @@ export const accentHex = (accent: unknown): string => {
 
 export type MiniProfile = { name: string; avatar: string; accent: string; sprite?: unknown }
 
+/** One player on the PC or the phone, as the bot reports it. Titles are other programs' text: shown on the owner's screen only. */
+export type MiniMusicRow = {
+  device: 'pc' | 'phone'
+  app: string
+  title: string
+  artist: string
+  status: 'playing' | 'paused' | 'stopped'
+  can: { play: boolean; pause: boolean; next: boolean; previous: boolean }
+  current: boolean
+}
+
+/** What is playing, as the bot tells it (the runtime's `music` snapshot). `phone` says how the phone's side stands; `phoneNote` is the one sentence when it is not 'ok'. */
+export type MiniMusic = {
+  on: boolean
+  show: boolean
+  control: boolean
+  failed: boolean
+  spotify: boolean
+  phone: 'ok' | 'off' | 'unlinked' | 'needs-access' | 'hub-down'
+  phoneNote: string
+  now: MiniMusicRow[]
+}
+
+export const MUSIC_ACTIONS = ['play', 'pause', 'next', 'previous'] as const
+export type MusicAction = (typeof MUSIC_ACTIONS)[number]
+
+const MAX_MUSIC_ROWS = 8
+const PHONE_STATES = ['ok', 'off', 'unlinked', 'needs-access', 'hub-down'] as const
+
+/** Third-party text for the owner's screen: control and invisible characters become spaces, runs of spaces collapse, cut to `max` characters. */
+const cleanMusic = (value: unknown, max = 200): string =>
+  typeof value === 'string' ? Array.from(value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/ +/g, ' ').trim()).slice(0, max).join('') : ''
+
+/** The bot's `music` kept field by field. Nothing is copied that is not named here; anything that does not check out is left out. */
+const readMusic = (raw: unknown): MiniMusic | undefined => {
+  if (raw === null || typeof raw !== 'object') return undefined
+  const m = raw as Record<string, any>
+  const now: MiniMusicRow[] = []
+  for (const item of Array.isArray(m.now) ? m.now : []) {
+    if (now.length >= MAX_MUSIC_ROWS) break
+    if (item === null || typeof item !== 'object' || (item.device !== 'pc' && item.device !== 'phone')) continue
+    const can = item.can !== null && typeof item.can === 'object' ? item.can : {}
+    now.push({
+      device: item.device,
+      app: cleanMusic(item.app, 80),
+      title: cleanMusic(item.title),
+      artist: cleanMusic(item.artist),
+      status: item.status === 'playing' || item.status === 'paused' ? item.status : 'stopped',
+      can: { play: can.play === true, pause: can.pause === true, next: can.next === true, previous: can.previous === true },
+      current: item.current === true,
+    })
+  }
+  const phone = (PHONE_STATES as readonly unknown[]).includes(m.phone) ? (m.phone as MiniMusic['phone']) : 'off'
+  return { on: m.on === true, show: m.show === true, control: m.control === true, failed: m.failed === true, spotify: m.spotify === true, phone, phoneNote: cleanMusic(m.phoneNote), now }
+}
+
 export type MiniState = {
   running: boolean
   profile?: MiniProfile
@@ -38,6 +94,8 @@ export type MiniState = {
   assistant?: { status?: string }
   /** The bot's ready-made look, passed on to a paired phone. Absent from an older runtime or when it does not check out. */
   look?: MiniLook
+  /** What is playing on the PC and the phone. Absent from an older runtime. */
+  music?: MiniMusic
   error?: string
 }
 
@@ -51,6 +109,8 @@ export type MiniLink = {
   startBot(): Promise<void>
   stopBot(): Promise<void>
   stopControl(): Promise<void>
+  /** Play, pause or skip on this PC's player (the bot's own switch decides). Answers with the bot's one plain sentence. `device` can only be 'pc'. */
+  musicControl(action: string, device?: string): Promise<string>
   syncLog(emit: (e: NewEvent) => void): Promise<void>
   onChange(fn: () => void): () => void
 }
@@ -124,7 +184,8 @@ export function miniConnector(opts: Options): Connector & MiniLink {
     }
   }
 
-  const call = async <T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> => {
+  // `says`: when the bot refuses, pass its own plain sentence on (a switch that is off) instead of the status.
+  const call = async <T>(method: 'GET' | 'POST', path: string, body?: unknown, says = false): Promise<T> => {
     const where = await info()
     if (!where) throw new Error('Mini is not running.')
     const res = await doFetch(`http://127.0.0.1:${where.port}${path}`, {
@@ -133,7 +194,10 @@ export function miniConnector(opts: Options): Connector & MiniLink {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    if (!res.ok) throw new Error(`Mini answered ${res.status}.`)
+    if (!res.ok) {
+      const said = says ? ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error : undefined
+      throw new Error(typeof said === 'string' && said.trim() ? cleanMusic(said, 300) : `Mini answered ${res.status}.`)
+    }
     return (await res.json()) as T
   }
 
@@ -160,6 +224,8 @@ export function miniConnector(opts: Options): Connector & MiniLink {
     // An older runtime has no look, and one that does not check out is left out: the phone keeps its last good one.
     const look = miniLook.safeParse(raw.look)
     if (look.success) next.look = look.data
+    const music = readMusic(raw.music)
+    if (music) next.music = music
     const preview = raw.activity?.preview
     const previewId = preview && typeof preview.id === 'string' ? (preview.id as string) : null
     if (previewId) {
@@ -237,6 +303,13 @@ export function miniConnector(opts: Options): Connector & MiniLink {
     },
     async stopControl() {
       await call('POST', '/v1/computer/stop', { reason: 'Stopped from Mini Hub' })
+    },
+    async musicControl(action, device) {
+      if (!(MUSIC_ACTIONS as readonly string[]).includes(action)) throw new Error('The action is play, pause, next or previous.')
+      // This is the PC's player only: the phone's buttons go through the hub's own phone action.
+      if (device !== undefined && device !== 'pc') throw new Error('Only this PC can be controlled from here.')
+      const { text } = await call<{ text?: unknown }>('POST', '/v1/music/control', { action, ...(device ? { device } : {}) }, true)
+      return cleanMusic(text, 300) || 'Done.'
     },
     async syncLog(emit) {
       const { entries } = await call<{ entries?: LogEntry[] }>('GET', '/v1/computer/log')
