@@ -7,8 +7,8 @@ import app.minihub.phone.Phone
 /**
  * Android's notification listener for the record (docs/08 > The record). Android binds it only while the owner has
  * given Mini notification access in Settings. The app enables it the first time Messages or Other notifications is
- * collected and never disables it (that would make Android forget the grant); while both are off it asks Android to
- * let go of it. It reads nothing itself: every posted notification goes to the collectors, which decide.
+ * collected, or the PC may see or control the phone's music, and never disables it (that would make Android forget the
+ * grant); while none of those is on it asks Android to let go of it. It reads nothing itself: every posted notification goes to the collectors, which decide.
  */
 class NotesListener : NotificationListenerService() {
     override fun onListenerConnected() {

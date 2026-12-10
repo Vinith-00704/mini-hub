@@ -16,6 +16,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import android.util.Log
+import app.minihub.phone.consent.Grant
 import app.minihub.phone.consent.Prefs
 import app.minihub.phone.consent.Switches
 import app.minihub.phone.data.NewEvent
@@ -222,6 +223,8 @@ class Collectors(context: Context, record: Record, private val switches: Switche
     }
     /** "Apps to include": the apps whose notifications are read at all. */
     val apps = Apps(prefs)
+    /** The phone's music: its media sessions, read and controlled for the PC (needs notification access). */
+    val media = MediaWatcher(shared)
     private val chats = NotesSource("Chat apps", "chats", MESSAGES, "chat", shared, apps, ::notesAccess, ::showing)
     private val notes = NotesSource("Notifications", "notes", NOTIFICATIONS, "notification", shared, apps, ::notesAccess, ::showing)
     private val sms = SmsCollector(shared)
@@ -429,14 +432,18 @@ class Collectors(context: Context, record: Record, private val switches: Switche
         }
     }
 
-    /** Messages or Other notifications is collected: the listener should be bound. */
-    fun notesWanted(): Boolean = switches.collect(MESSAGES) || switches.collect(NOTIFICATIONS)
+    /**
+     * Messages or Other notifications is collected, or the PC may see or control the phone's music (not Off for
+     * "From my PC"): the listener should be bound. Android lets an app read the media sessions only through it.
+     */
+    fun notesWanted(): Boolean = switches.collect(MESSAGES) || switches.collect(NOTIFICATIONS) ||
+        switches.pc(MEDIA_READ) != Grant.Off || switches.pc(MEDIA_CONTROL) != Grant.Off
 
     /**
-     * The listener is enabled the first time Messages or Other notifications is collected (so Android lists it under
-     * notification access, and binds it once allowed) and is never disabled again: disabling it would make Android
-     * forget the owner's grant. While both switches are off, Mini asks Android to let go of it (`requestUnbind`), and
-     * asks for it again (`requestRebind`) when one comes back on and access is granted.
+     * The listener is enabled the first time [notesWanted] (so Android lists it under notification access, and binds it
+     * once allowed) and is never disabled again: disabling it would make Android forget the owner's grant. While
+     * nothing wants it, Mini asks Android to let go of it (`requestUnbind`), and asks for it again (`requestRebind`)
+     * when something does again and access is granted.
      */
     private fun syncListener() {
         val pm = shared.context.packageManager
@@ -521,6 +528,8 @@ class Collectors(context: Context, record: Record, private val switches: Switche
         private const val TAG = "MiniCollect"
         private const val MESSAGES = "phone.messages.read"
         private const val NOTIFICATIONS = "phone.notifications.read"
+        private const val MEDIA_READ = "phone.media.read"
+        private const val MEDIA_CONTROL = "phone.media.control"
         /** How long a notification from the SMS app waits, so the SMS store has the message to compare with. */
         private const val SMS_WAIT_MS = 2_000L
         private const val MAX_TWINS = 1_000

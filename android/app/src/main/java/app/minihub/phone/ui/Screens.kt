@@ -463,6 +463,8 @@ class PermissionsScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
                     if (MiniAccess.running) settingsAccess(card)
                 }
                 "phone.reply" -> card.addView(k.muted("Every send asks you on this phone first, with the exact text.", 12f), k.gap(2))
+                "phone.media.read" -> card.addView(k.muted(if (phone.collectors.notesAccess()) "Your PC can see which song is playing here, in which app. Titles stay on your devices." else NEEDS_NOTES, 12f), k.gap(2))
+                "phone.media.control" -> card.addView(k.muted(if (phone.collectors.notesAccess()) "Your PC can pause, skip and start a song here. Mini never says it played unless it saw it play." else NEEDS_NOTES, 12f), k.gap(2))
                 else -> card.addView(k.muted("Mini cannot use this on the phone yet.", 12f), k.gap(2))
             }
             if (!scope.phoneOnly) grantRow("From my PC", s.pc(scope.id)) { s.setPc(scope.id, it) }
@@ -511,6 +513,7 @@ class PermissionsScreen(a: MainActivity, phone: Phone) : Screen(a, phone) {
 private val MINI_READS = setOf("phone.calls.read", "phone.messages.read", "phone.notifications.read")
 
 private const val NEEDS_SERVICE = "Needs Mini's accessibility service (above)."
+private const val NEEDS_NOTES = "Needs notification access."
 
 private const val WHY ="Mini reads this only while Collect is on, and keeps it on this phone until it goes to your PC."
 

@@ -138,6 +138,11 @@ class Phone private constructor(context: Context) {
                         put("network", r?.network ?: deviceState.networkKind())
                     }.toString()
                 },
+                // The phone's music (collect/MediaWatcher): each answers {ok, text, sessions} and never throws. All three run on
+                // their own thread (control and play wait for the app; none touches the media API on the main thread).
+                "media_now" to Runner("phone.media.read", "read", "see what is playing on this phone", slow = true) { collectors.media.now() },
+                "media_control" to Runner("phone.media.control", "act", "control the music on this phone", slow = true) { collectors.media.controlAnswer(it) },
+                "media_play" to Runner("phone.media.control", "act", "play a song on this phone", slow = true) { collectors.media.playAnswer(it) },
             ),
             stopped = { stopped },
             // Mini's open tickets end as "stopped" before their questions are answered no.
@@ -149,6 +154,8 @@ class Phone private constructor(context: Context) {
     val collectors = Collectors(app, record, switches, SharedPrefs(app, "collect"))
 
     init {
+        collectors.media.never = { never.allOrNull() }
+        collectors.media.stopped = { stopped }
         // The questions waiting for the owner show on Home: it is told when one comes or goes.
         Approvals.onChange { told() }
         // A collect switch turned on while the service is down starts it: the service is what keeps recording.

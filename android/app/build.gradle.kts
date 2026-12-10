@@ -18,8 +18,8 @@ android {
         applicationId = "app.minihub.phone"
         minSdk = 33
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.5.2"
+        versionCode = 8
+        versionName = "0.5.3"
         // The owner's phone (and every phone this app targets) is 64-bit ARM; leaving the others out keeps the app small.
         ndk { abiFilters += listOf("arm64-v8a") }
         // On-device tests run in the trial build only, never in the owner's app.

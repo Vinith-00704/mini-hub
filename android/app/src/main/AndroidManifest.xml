@@ -34,6 +34,10 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Music apps that can play a song by name (a request from the PC to play something). -->
+        <intent>
+            <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+        </intent>
         <!-- "Apps to include": the launchable apps, and their names for the record. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

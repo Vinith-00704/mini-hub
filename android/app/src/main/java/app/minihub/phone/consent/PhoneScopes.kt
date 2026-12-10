@@ -28,6 +28,8 @@ object PhoneScopes {
         PhoneScope("phone.screen.read", "Reading the screen", "read", false),
         PhoneScope("phone.control", "Controlling the phone", "act", false),
         PhoneScope("phone.reply", "Sending replies, SMS and calls", "important", false),
+        PhoneScope("phone.media.read", "Music on the phone", "read", false),
+        PhoneScope("phone.media.control", "Controlling music on the phone", "act", false),
     )
 
     /** Mini's own actions are always recorded: the owner must be able to see what Mini did. */

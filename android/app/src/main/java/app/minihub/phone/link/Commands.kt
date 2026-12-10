@@ -4,9 +4,15 @@ import app.minihub.phone.consent.Audit
 import app.minihub.phone.consent.Grant
 import app.minihub.phone.consent.PhoneScopes
 import app.minihub.phone.consent.Switches
+import java.util.concurrent.Executors
+import org.json.JSONObject
 
-/** Something the PC may ask the phone to do: the scope whose "From my PC" switch decides, its risk, and how to do it. */
-class Runner(val scope: String, val risk: String, val title: String, val run: () -> String?)
+/**
+ * Something the PC may ask the phone to do: the scope whose "From my PC" switch decides, its risk, and how to do it
+ * ([run] is given the command's arguments). A [slow] one may wait (for an app to start, say), so it runs on its own
+ * thread: the link's thread and the main thread (an answer to a question on the phone) are never held up by it.
+ */
+class Runner(val scope: String, val risk: String, val title: String, val slow: Boolean = false, val run: (JSONObject) -> String?)
 
 /**
  * Commands from the PC (docs/04 > Commands). The phone checks its own "From my PC" switch whatever the hub says:
@@ -28,6 +34,9 @@ class Commands(
     /** Questions still waiting for the owner, by command id: Stop answers them all. */
     private val open = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
 
+    /** Where [Runner.slow] commands run, one thread each while they last. */
+    private val background = Executors.newCachedThreadPool { r -> Thread(r, "mini-command").apply { isDaemon = true } }
+
     fun handle(cmd: Frame.Cmd, send: (Frame) -> Unit) {
         val who = if (cmd.origin == "person") "Your PC (you)" else "Your PC (Mini)"
         val runner = runners[cmd.name]
@@ -42,19 +51,27 @@ class Commands(
             send(Frame.Result(cmd.id, false, error = error, code = "not-allowed"))
         }
         fun run() {
-            val result = runCatching { runner.run() }
-            result.onSuccess { data ->
-                audit.add(who, cmd.name, runner.scope, "done", detail)
-                send(Frame.Result(cmd.id, true, data = data))
-            }.onFailure {
-                audit.add(who, cmd.name, runner.scope, "failed", detail)
-                send(Frame.Result(cmd.id, false, error = "The phone could not do that.", code = "unavailable"))
+            val job = Runnable {
+                val result = runCatching { runner.run(JSONObject(cmd.args)) }
+                // Stopped while it ran (a slow one may take seconds): no result of the work is sent, as for a command refused at the start.
+                if (stopped()) {
+                    audit.add(who, cmd.name, runner.scope, "refused", "stopped")
+                    return@Runnable send(Frame.Result(cmd.id, false, error = STOPPED_HERE, code = "stopped"))
+                }
+                result.onSuccess { data ->
+                    audit.add(who, cmd.name, runner.scope, "done", detail)
+                    send(Frame.Result(cmd.id, true, data = data))
+                }.onFailure {
+                    audit.add(who, cmd.name, runner.scope, "failed", detail)
+                    send(Frame.Result(cmd.id, false, error = "The phone could not do that.", code = "unavailable"))
+                }
             }
+            if (runner.slow) background.execute(job) else job.run()
         }
 
         if (stopped()) {
             audit.add(who, cmd.name, runner.scope, "refused", "stopped")
-            return send(Frame.Result(cmd.id, false, error = "Mini is stopped on this phone. Start it again on the phone to allow this.", code = "stopped"))
+            return send(Frame.Result(cmd.id, false, error = STOPPED_HERE, code = "stopped"))
         }
         val grant = switches.pc(runner.scope)
         if (grant == Grant.Off) return refuse("From my PC is off for $label. You can change it in the Mini app, under Permissions.")
@@ -93,6 +110,7 @@ class Commands(
     companion object {
         /** The same life as an approval on the hub: two minutes. */
         const val ASK_MS = 120_000L
+        private const val STOPPED_HERE = "Mini is stopped on this phone. Start it again on the phone to allow this."
     }
 }
 
