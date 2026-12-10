@@ -22,7 +22,7 @@
 - Overlay C# is **C# 5 only** (no `$"..."`, `?.`, `=>` members, `nameof`). Runtime has **no packages**.
 - Nothing is on by default. Every state for Mini Music (the helper, titles, Spotify token) stays in memory or `%APPDATA%\ClaudeMiniBot\secrets` (DPAPI). Nothing in git, logs or transcripts.
 - Song titles/artists: truncated to 200 characters, control and invisible characters removed (`asSeen`-style), **never sent to Gemini**, to Claude only via Claude's own `music_now`, wrapped as data.
-- The phone's media actions follow the framework as built: every command writes one audit row, reads included (this replaces the spec sentence "a read adds none"; update the spec line in Task 10).
+- The phone's media actions follow the framework as built: every command writes one audit row, reads included, except the quiet read: a done `media_now` (the 30-second poll) writes none on the hub (`ActionDef.quiet`) or on the phone (`Runner.audit = false`), so the spec's "a read adds none" holds for the poll (refused, failed and waiting runs still write theirs; Task 10).
 - Versions: plugin `0.9.9`, runtime `VERSION` 11, `CONFIG_VERSION` 7, phone app next version after the current `versionName`. The reserved numbers in the Phase 5 and 6 plans move up by one in Task 10.
 - Gemini voice/typed rules still apply: under voice ID a non-owner voice gets no music tool (already true for everything through `runTool` in live talk).
 

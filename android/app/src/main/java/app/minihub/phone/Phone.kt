@@ -140,7 +140,7 @@ class Phone private constructor(context: Context) {
                 },
                 // The phone's music (collect/MediaWatcher): each answers {ok, text, sessions} and never throws. All three run on
                 // their own thread (control and play wait for the app; none touches the media API on the main thread).
-                "media_now" to Runner("phone.media.read", "read", "see what is playing on this phone", slow = true) { collectors.media.now() },
+                "media_now" to Runner("phone.media.read", "read", "see what is playing on this phone", slow = true, audit = false) { collectors.media.now() },
                 "media_control" to Runner("phone.media.control", "act", "control the music on this phone", slow = true) { collectors.media.controlAnswer(it) },
                 "media_play" to Runner("phone.media.control", "act", "play a song on this phone", slow = true) { collectors.media.playAnswer(it) },
             ),

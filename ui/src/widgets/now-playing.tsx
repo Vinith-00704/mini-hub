@@ -39,18 +39,23 @@ export function NowPlayingTile() {
   const music = m?.music
   // The phone's buttons show when its "From my PC" list lets the PC control its music (a phone that has not reported yet shows none).
   const phoneGrants = (grants.data?.items ?? []).filter(g => g.scope === 'phone.media.control' && g.phone !== undefined && g.phone.pc !== 'off')
-  const phoneDevice = phoneGrants.length === 1 ? phoneGrants[0]?.target : undefined
+  // Which phone: the only one holding the grant, or with several the one whose own row lets the PC act without asking (else the first).
+  const phoneRow = phoneGrants.length === 1 ? phoneGrants[0] : (phoneGrants.find(g => g.phone?.pc === 'on') ?? phoneGrants[0])
+  const phoneDevice = phoneRow?.target
+  // The phone asks its owner for each press when its "From my PC" list says ask.
+  const phoneAsks = phoneRow?.phone?.pc === 'ask'
 
   const press = async (device: 'pc' | 'phone', action: Action) => {
     setBusy(`${device}:${action}`)
-    setSaid('')
+    setSaid(device === 'phone' && phoneAsks ? 'Waiting for you on the phone.' : '')
     try {
       if (device === 'pc') {
         const r = await post<{ text?: string }>('/v1/mini/music/control', { action })
         setSaid(r.text?.trim() || 'Done.')
       } else {
         const t = await runAction({ connector: 'android', name: 'media_control', ...(phoneDevice ? { device: phoneDevice } : {}), args: { action } }, WAIT_SECONDS)
-        setSaid(!t.done ? `Not finished after ${WAIT_SECONDS} seconds.` : t.ok ? 'Done.' : (t.error ?? 'That did not work.'))
+        const waiting = phoneAsks || t.waitingFor === 'phone'
+        setSaid(!t.done ? (waiting ? 'Waiting for you on the phone.' : `Not finished after ${WAIT_SECONDS} seconds.`) : t.ok ? 'Done.' : (t.error ?? 'That did not work.'))
       }
     } catch (e) {
       setSaid((e as Error).message)
@@ -67,7 +72,11 @@ export function NowPlayingTile() {
   if (!music.show) return <Window title="Now playing" state="empty" emptyText="Show what's playing is off in the bot." />
 
   const rows = [pickRow(music.now, 'pc'), pickRow(music.now, 'phone')].filter((r): r is MiniMusicRow => r !== undefined)
-  const reasons = [music.failed ? "Mini can't read what is playing on this PC right now." : undefined, phoneReason(music)].filter((r): r is string => r !== undefined)
+  const reasons = [
+    music.failed ? "Mini can't read what is playing on this PC right now." : undefined,
+    rows.some(r => r.device === 'pc') && !music.control ? 'PC: Let Mini control music is off.' : undefined,
+    phoneReason(music),
+  ].filter((r): r is string => r !== undefined)
 
   const buttons = (row: MiniMusicRow) => {
     const allowed = row.device === 'pc' ? music.control : phoneGrants.length > 0

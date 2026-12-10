@@ -162,6 +162,8 @@ Rules:
 - One row for every read by the agent (a ticket poll: one row, when it first gets the answer), every action by anyone,
   every approval and refusal, every grant change, every pairing and removal, every start and stop, and every
   stop-button press.
+- One exception, the quiet read: a frequent poll (`media_now`, the music poll, every 30 s) writes no row when it is done,
+  on the hub (`ActionDef.quiet`) or on the phone (`Runner.audit = false`); a refused, failed or waiting one still does.
 - Each row: when, who (caller and detail), what, on what, the risk, the outcome, and the hash of the row before
   it plus its own. A broken chain shows in the dashboard as a warning.
 - The agent can read only the rows about its own actions. Nothing can edit a row. Only the person can export or

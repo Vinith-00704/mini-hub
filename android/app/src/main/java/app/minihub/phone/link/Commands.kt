@@ -11,8 +11,9 @@ import org.json.JSONObject
  * Something the PC may ask the phone to do: the scope whose "From my PC" switch decides, its risk, and how to do it
  * ([run] is given the command's arguments). A [slow] one may wait (for an app to start, say), so it runs on its own
  * thread: the link's thread and the main thread (an answer to a question on the phone) are never held up by it.
+ * A frequent read (a poll) sets [audit] to false: a run that finishes writes no audit row; refused, failed and waiting rows still are.
  */
-class Runner(val scope: String, val risk: String, val title: String, val slow: Boolean = false, val run: (JSONObject) -> String?)
+class Runner(val scope: String, val risk: String, val title: String, val slow: Boolean = false, val audit: Boolean = true, val run: (JSONObject) -> String?)
 
 /**
  * Commands from the PC (docs/04 > Commands). The phone checks its own "From my PC" switch whatever the hub says:
@@ -59,7 +60,7 @@ class Commands(
                     return@Runnable send(Frame.Result(cmd.id, false, error = STOPPED_HERE, code = "stopped"))
                 }
                 result.onSuccess { data ->
-                    audit.add(who, cmd.name, runner.scope, "done", detail)
+                    if (runner.audit) audit.add(who, cmd.name, runner.scope, "done", detail)
                     send(Frame.Result(cmd.id, true, data = data))
                 }.onFailure {
                     audit.add(who, cmd.name, runner.scope, "failed", detail)

@@ -552,6 +552,30 @@ text of a question is never written to a log.
 
 Bottom navigation for the first four; the rest under a menu. The look follows `07`.
 
+## Music (app 0.5.3, Mini Music)
+
+The PC can see and control what the phone plays (design: `docs/superpowers/specs/2026-12-10-mini-music-design.md`). Nothing
+is on by default and nothing here lets the phone act on its own: every command comes from the PC through "From my PC".
+
+- **`collect/MediaWatcher`** reads the active media sessions (`MediaSessionManager.getActiveSessions`) with the
+  **notification access** the app already uses for `NotesListener`; it never asks for that access by itself. Without it, the
+  answer is "Needs notification access". Per session: app label, title, artist, playing / paused / stopped, and which of play,
+  pause, next and previous it offers. Titles are other people's text: cleaned (no control or invisible characters, 200
+  characters), kept in memory only, and shown only on the owner's screens (never to Gemini). Apps on the "never" list are
+  neither read nor controlled.
+- **Two scopes**, in Permissions like the others: **Music on the phone** (`phone.media.read`, read) and **Controlling music on
+  the phone** (`phone.media.control`, act). What matters is **From my PC**: it has to be **On** for the PC to read it on its
+  own (**Ask** makes the phone question the owner at each 30-second read, so the PC does not wait for it and says "set Music
+  on the phone to On (not Ask)"), and in Mini Hub > Permissions "Mini may use" for both must be On as well.
+- **Three actions** from the hub's `android` connector: `media_now` (a quiet read: no audit row when it finishes), `media_control`
+  (`play`, `pause`, `next`, `previous` on the session Android ranks first, or the one that plays) and `media_play` (a song by
+  name in a music app that handles Android's "play from search"; an app without it answers "I can't play in <App> on the phone
+  yet"). Each answers `{ok, text, sessions}` and never throws.
+- **Android's background-start limit.** If Android refuses to start the music app's screen from the background, the phone
+  posts one notification with a **Play** button (the "Play buttons" channel) and answers "I put a Play button on your phone."; it
+  never says it played. Not verified on a real phone yet.
+- The three runners are `slow` (their own thread), and a Stop during one ends it with `stopped`.
+
 ## Fitting the Nothing Phone (2a)
 
 | Feature | What it does | How |

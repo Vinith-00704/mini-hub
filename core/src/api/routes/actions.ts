@@ -98,7 +98,10 @@ export function actionRoutes(app: FastifyInstance, hub: Hub): void {
       throw new ApiFailure(403, 'not-allowed', `"${def.title}" is switched off for Mini. The owner can change this in Mini Hub > Permissions.`, def.scope)
     }
 
-    const ticket = hub.tickets.create()
+    // A quiet action (a frequent read such as the music poll) writes no row for a done run; the server's own
+    // "waiting" row for the 202 is skipped too, so a fine poll leaves nothing. Refused, failed and waiting rows stay.
+    const quiet = def.quiet === true
+    const ticket = hub.tickets.create(quiet)
     const run = async (approvalId?: string): Promise<void> => {
       try {
         const data = await def.run(args, device, {
@@ -108,7 +111,7 @@ export function actionRoutes(app: FastifyInstance, hub: Hub): void {
           onWaiting: () => hub.tickets.waitingFor(ticket, 'phone'),
         })
         hub.tickets.settle(ticket, { done: true, ok: true, data })
-        audit('done')
+        if (!quiet) audit('done')
       } catch (error) {
         const known = error instanceof ApiFailure
         hub.tickets.settle(ticket, {
@@ -123,6 +126,7 @@ export function actionRoutes(app: FastifyInstance, hub: Hub): void {
     }
 
     if (decision.kind === 'run') {
+      if (quiet) req.audited = true
       void run()
       return reply.code(202).send({ ticket })
     }

@@ -47,6 +47,8 @@ export function androidConnector(d: { phones: Phones; link: DeviceLink; tokens: 
         title: 'See what music is playing on the phone',
         scope: 'phone.media.read',
         risk: 'read',
+        // Polled every 30 s: a done read writes no audit row (refused, failed and waiting rows still do).
+        quiet: true,
         args: z.object({}).strict(),
         run: async (_args, device, how) => {
           if (!device) throw new ApiFailure(400, 'bad-request', 'Say which phone.')
@@ -70,7 +72,11 @@ export function androidConnector(d: { phones: Phones; link: DeviceLink; tokens: 
         risk: 'act',
         args: z.object({ query: z.string().min(1).max(100), app: z.string().max(60).optional() }).strict(),
         // The owner reads this in an approval card: the query is Mini's text, so it is cut short and stripped of control characters.
-        describe: raw => `play '${cleanForCard((raw as { query: string }).query)}' on your phone`,
+        describe: raw => {
+          const a = raw as { query: string; app?: string }
+          const app = a.app === undefined ? '' : cleanForCard(a.app, 40)
+          return `play '${cleanForCard(a.query, 60)}' on your phone${app ? ` in ${app}` : ''}`
+        },
         run: async (args, device, how) => {
           if (!device) throw new ApiFailure(400, 'bad-request', 'Say which phone.')
           return d.phones.command(device.id, 'media_play', args as Record<string, unknown>, how ?? { origin: 'person', approved: true }, 'phone.media.control')
@@ -80,5 +86,12 @@ export function androidConnector(d: { phones: Phones; link: DeviceLink; tokens: 
   }
 }
 
-/** Text for an approval card: control and invisible characters become spaces, runs of spaces collapse, and it is cut to 60 characters. */
-const cleanForCard = (text: string): string => text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/ +/g, ' ').trim().slice(0, 60)
+/**
+ * Text for an approval card: control, invisible and blank-looking characters (any space separator but a normal space,
+ * the braille blank and the hangul filler) become spaces, runs of spaces collapse, and it is cut to `max` characters
+ * (whole code points) with an ellipsis when something was cut.
+ */
+const cleanForCard = (text: string, max: number): string => {
+  const chars = Array.from(text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Zs}⠀ㅤ]/gu, ' ').replace(/ +/g, ' ').trim())
+  return chars.length > max ? `${chars.slice(0, max).join('').trimEnd()}…` : chars.join('')
+}

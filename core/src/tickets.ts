@@ -13,15 +13,16 @@ export const MAX_WAIT_MS = 2000
 // Finished tickets are kept this long for a late poll, then forgotten.
 const KEEP_MS = 10 * 60 * 1000
 
-type Entry = { result?: TicketResult; waitingFor?: WaitingFor; waiters: Set<(r: TicketResult) => void>; at: number; told?: boolean }
+type Entry = { result?: TicketResult; waitingFor?: WaitingFor; waiters: Set<(r: TicketResult) => void>; at: number; told?: boolean; quiet?: boolean }
 
 export class Tickets {
   #all = new Map<string, Entry>()
 
-  create(): string {
+  /** `quiet`: the action is a frequent read (ActionDef.quiet), so a done result's first poll writes no audit row either. */
+  create(quiet = false): string {
     this.#prune()
     const id = randomUUID()
-    this.#all.set(id, { waiters: new Set(), at: Date.now() })
+    this.#all.set(id, { waiters: new Set(), at: Date.now(), ...(quiet ? { quiet: true } : {}) })
     return id
   }
 
@@ -35,7 +36,8 @@ export class Tickets {
     const e = this.#all.get(id)
     if (!e?.result || e.told) return false
     e.told = true
-    return true
+    // A quiet action that finished fine is told without a row; one that failed or was refused still gets its row.
+    return !(e.quiet && e.result.ok)
   }
 
   settle(id: string, result: TicketResult): void {

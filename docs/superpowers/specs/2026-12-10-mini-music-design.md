@@ -73,7 +73,7 @@ Nothing about music exists in either repository today. The pieces it can stand o
 - Several players at once: Mini shows the one Windows calls current, and the tile lists the others in one line each.
 
 **Phone.** A new `collect/MediaWatcher` reads the phone's active media sessions through `MediaSessionManager.getActiveSessions` with the notification access Mini already asks for (`NotesListener`'s component). It reports the same fields. It runs only while the phone is linked to the hub and the phone's own switch for media is on (section 4). With no notification access it reports "needs notification access" and does not ask on its own.
-- The phone's reading, like everything the phone gathers, stays in memory and in the state frame to the hub; the phone's audit rule for what it reports applies (one audit row for a control or play action, none for a read).
+- The phone's reading, like everything the phone gathers, stays in memory and in the state frame to the hub; the phone's audit rule for what it reports applies (one audit row for a control or play action, none for the done `media_now` read: see section 3, "quiet read").
 
 ### 2. Controlling it
 
@@ -103,7 +103,7 @@ One verb set, `play`, `pause`, `next`, `previous`, sent to the device's current 
    - *Known risk, to try on the real phone:* Android limits starting an app's screen from the background. If it blocks the start, the phone shows one notification, "Tap to play *<query>* in <App>", and the tap does it. The reply says "I put a Play button on your phone." It never claims it played.
 2. **The app doesn't support it:** the phone's screen control (Phase 5). Until Phase 5 is finished, the answer is "I can't play in <App> on the phone yet." This is the one part that waits on Phase 5.
 
-All phone actions go through the phone's existing "From my PC" gate (off refuses and names the switch; ask asks; on runs). A control or play adds one audit row; a read adds none.
+All phone actions go through the phone's existing "From my PC" gate (off refuses and names the switch; ask asks; on runs). A control or play adds one audit row; the read that polls what is playing (`media_now`, every 30 seconds) adds none when it is done, on the hub or on the phone (a "quiet read"); a refused, failed or waiting one still writes its row, as does any other read.
 
 **Phone scopes (my call).** Two new hub-visible scopes, added the way `phone.usage.read` is (the phone's `PhoneScopes.kt`, the hub's `protocol/src/scopes.ts`, the hub's Permissions screen and its "Mini may use" switch for Claude):
 - `phone.media.read`: what is playing. Low risk.

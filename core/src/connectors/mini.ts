@@ -79,7 +79,7 @@ const readMusic = (raw: unknown): MiniMusic | undefined => {
       current: item.current === true,
     })
   }
-  const phone = (PHONE_STATES as readonly unknown[]).includes(m.phone) ? (m.phone as MiniMusic['phone']) : 'off'
+  const phone = (PHONE_STATES as readonly unknown[]).includes(m.phone) ? (m.phone as MiniMusic['phone']) : 'hub-down'
   return { on: m.on === true, show: m.show === true, control: m.control === true, failed: m.failed === true, spotify: m.spotify === true, phone, phoneNote: cleanMusic(m.phoneNote), now }
 }
 

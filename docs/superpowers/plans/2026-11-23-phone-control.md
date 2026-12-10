@@ -84,8 +84,9 @@ floating bot, The hands endpoint, Approvals on the phone, Fitting the Nothing Ph
 
 ## Global Constraints
 
-- Two side jobs raised the runtime's `VERSION` (Mini alive to 9, then Gemini voice and helpers to 10, with the
-  settings `version` at 6); this plan's raise makes it 11.
+- Three side jobs raised the runtime's `VERSION` (Mini alive to 9, Gemini voice and helpers to 10, then Mini Music to 11,
+  with the settings `version` at 7); this plan's raise makes it 12. Mini Music also took the phone app's 0.5.3
+  (`versionCode = 8`), so this plan's phone build is `versionCode = 9`.
 - **The owner commits.** No task runs `git commit`, `push`, `stash`, `reset`, `checkout -- …` or anything that changes
   git's index, refs or history, in `F:\mini-hub` or `F:\claude mini-bot`. The plugin's version is raised in the same
   piece of work as its code.
@@ -576,10 +577,18 @@ line); create `hands/Ringer.kt`;
 
 ```kotlin
 class Runner(val scope: String, val risk: String, val title: String,
+             val slow: Boolean = false, val audit: Boolean = true,          // both from Mini Music (0.5.3): keep them
              val question: ((JSONObject) -> String)? = null, val alwaysAsk: Boolean = false, val taskScoped: Boolean = false,
              val run: (JSONObject) -> String?)        // the existing trailing-lambda form `Runner(s, r, t) { … }` still compiles
 class Ringer(context: Context) { fun ring(seconds: Int = 60); fun stop(); val ringing: Boolean }
 ```
+
+Kept from Mini Music (do not drop them when editing `Commands.kt`): a `slow` runner runs on its own background thread
+(a cached pool of daemon threads), so the link's thread and the main thread are never held up; **if Stop happened while a
+`slow` runner ran, its result is not sent: the command is audited `refused` ("stopped") and answered `stopped`** (the same
+as one refused at the start); and `audit = false` (only `media_now`, the poll) skips the audit row of a run that finishes,
+while refused, failed and waiting rows are still written. A new Phase 5 runner that waits for something (the screen, an app)
+should be `slow = true`.
 
 Behaviour:
 
@@ -668,7 +677,7 @@ MiniAssistSession.kt, MiniRecognizer.kt, Glyph.kt}`, `voice/AskActivity.kt`, `re
 widget_ask.xml, widget_today.xml, widget_bot.xml}`, `res/layout/{widget_ask.xml, widget_today.xml, widget_bot.xml}`;
 modify `AndroidManifest.xml`, `MainActivity.kt` (the tile's preferences intent, shortcut actions), `MiniService.kt` (tell
 widgets and Glyph of state changes), `ui/SettingsScreen.kt` (the Nothing card), `android/app/build.gradle.kts` (the
-optional AAR; `versionCode = 8`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
+optional AAR; `versionCode = 9`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
 `docs/08-android-app.md` (Fitting the Nothing Phone (2a), Voice > Starting it, Packages: `ui` holds Views screens).
 
 **Interfaces — Produces:** `AskActivity.open(context)`; `Widgets.refresh(context)`; `Glyph` with `val present: Boolean`
@@ -961,7 +970,7 @@ Not a code task beyond fixes found here; the owner is at both devices for the tr
 - [ ] Wait for the owner to commit and push Mini Bot 0.10.0 (the phone fetches it from the public repository); build the
   installer (`export PATH="$HOME/.cargo/bin:$PATH" && cd /f/mini-hub && npm run build:shell`); do not
   install it, the owner does.
-- [ ] With the owner's go-ahead, install the release APK 0.6.0 over the installed 0.5.2 (`versionCode = 7`): `adb install -r app-release.apk`. Nothing is
+- [ ] With the owner's go-ahead, install the release APK 0.6.0 over the installed 0.5.3 (`versionCode = 8`): `adb install -r app-release.apk`. Nothing is
   typed into the phone; no permission and no accessibility service is granted by `adb`; the Glyph debug setting is not
   touched by the controller.
 - [ ] The owner's steps below, with the owner. Write down what was seen; update `docs/10` > "Results so far" with T5's

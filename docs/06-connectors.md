@@ -147,6 +147,9 @@ phone's side of these is one set of actions, used by commands from the hub and b
 | `media_play` | Plays a song by name (`query`, and optionally `app`) in a music app on the phone | `phone.media.control` | act |
 | `mirror` | Opens the phone's screen in a window on the PC (starts `scrcpy`; needs the phone on USB or wireless debugging). Runs on the PC, not on the phone, and is the owner's own tool: not offered to Mini. | n/a | person only |
 
+`media_now` is a quiet read (`quiet: true` on the hub, no audit row on the phone for a done run), because the PC asks every
+30 seconds; refused, failed and waiting runs still write their rows (`03` > The audit log).
+
 `status` arrives with Phase 2. Every other action arrives with Phase 5 (`10`), when the phone's accessibility
 service and its control rules exist.
 

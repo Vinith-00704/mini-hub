@@ -83,6 +83,8 @@ export type ActionDef = {
   run: (args: unknown, device?: Device, how?: RunContext) => Promise<unknown>
   /** Only the owner may use it, from the dashboard; never offered to Mini. */
   personOnly?: boolean
+  /** A frequent read (a poll): a done run writes no audit row; refused, failed and waiting rows are still written. */
+  quiet?: boolean
 }
 
 export type Connector = {
