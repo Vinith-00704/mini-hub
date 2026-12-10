@@ -20,7 +20,7 @@ export function androidConnector(d: { phones: Phones; link: DeviceLink; tokens: 
       icon: 'smartphone',
       scopes: PHONE_SCOPES,
       eventTypes: ['call', 'sms', 'chat', 'notification', 'device_state', 'app_usage', 'mini_action'],
-      widgets: ['device-status', 'calls', 'messages', 'notifications'],
+      widgets: ['device-status', 'calls', 'messages', 'notifications', 'now-playing'],
       multiple: true,
     },
     async start() {},
@@ -42,6 +42,43 @@ export function androidConnector(d: { phones: Phones; link: DeviceLink; tokens: 
           return d.phones.command(device.id, 'status', {}, how ?? { origin: 'person', approved: true }, 'phone.usage.read')
         },
       },
+      // Music on the phone. The phone answers in plain text; the hub passes it on and never interprets titles.
+      media_now: {
+        title: 'See what music is playing on the phone',
+        scope: 'phone.media.read',
+        risk: 'read',
+        args: z.object({}).strict(),
+        run: async (_args, device, how) => {
+          if (!device) throw new ApiFailure(400, 'bad-request', 'Say which phone.')
+          return d.phones.command(device.id, 'media_now', {}, how ?? { origin: 'person', approved: true }, 'phone.media.read')
+        },
+      },
+      media_control: {
+        title: 'Play, pause or skip music on the phone',
+        scope: 'phone.media.control',
+        risk: 'act',
+        args: z.object({ action: z.enum(['play', 'pause', 'next', 'previous']) }).strict(),
+        describe: raw => `${(raw as { action: string }).action} the music on your phone`,
+        run: async (args, device, how) => {
+          if (!device) throw new ApiFailure(400, 'bad-request', 'Say which phone.')
+          return d.phones.command(device.id, 'media_control', args as Record<string, unknown>, how ?? { origin: 'person', approved: true }, 'phone.media.control')
+        },
+      },
+      media_play: {
+        title: 'Play a song by name on the phone',
+        scope: 'phone.media.control',
+        risk: 'act',
+        args: z.object({ query: z.string().min(1).max(100), app: z.string().max(60).optional() }).strict(),
+        // The owner reads this in an approval card: the query is Mini's text, so it is cut short and stripped of control characters.
+        describe: raw => `play '${cleanForCard((raw as { query: string }).query)}' on your phone`,
+        run: async (args, device, how) => {
+          if (!device) throw new ApiFailure(400, 'bad-request', 'Say which phone.')
+          return d.phones.command(device.id, 'media_play', args as Record<string, unknown>, how ?? { origin: 'person', approved: true }, 'phone.media.control')
+        },
+      },
     },
   }
 }
+
+/** Text for an approval card: control and invisible characters become spaces, runs of spaces collapse, and it is cut to 60 characters. */
+const cleanForCard = (text: string): string => text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/ +/g, ' ').trim().slice(0, 60)

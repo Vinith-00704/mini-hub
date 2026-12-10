@@ -32,6 +32,8 @@ export const SCOPES = {
   'phone.screen.read': scope('Reading the screen', 'read', 'android', true, false),
   'phone.control': scope('Controlling the phone', 'act', 'android', true, false),
   'phone.reply': scope('Sending replies, SMS and calls', 'important', 'android', true, false),
+  'phone.media.read': scope('Music on the phone', 'read', 'android', true, false),
+  'phone.media.control': scope('Controlling music on the phone', 'act', 'android', true, false),
   'mail.read': scope('Reading mail', 'read', 'mail', true, true),
   'mail.change': scope('Marking, drafting and archiving mail', 'act', 'mail', true, false),
   'mail.send': scope('Sending mail', 'important', 'mail', true, false),

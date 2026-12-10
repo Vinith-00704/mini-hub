@@ -142,6 +142,9 @@ phone's side of these is one set of actions, used by commands from the hub and b
 | `reply` | Answers a chat through its notification's reply box | `phone.reply` | important |
 | `send_sms` | Sends an SMS | `phone.reply` | important |
 | `call` | Places a call | `phone.reply` | important |
+| `media_now` | Reports what is playing on the phone: one entry per music session, with title, artist and app | `phone.media.read` | read |
+| `media_control` | Plays, pauses, or skips to the next or previous song (`action`: `play`, `pause`, `next`, `previous`) | `phone.media.control` | act |
+| `media_play` | Plays a song by name (`query`, and optionally `app`) in a music app on the phone | `phone.media.control` | act |
 | `mirror` | Opens the phone's screen in a window on the PC (starts `scrcpy`; needs the phone on USB or wireless debugging). Runs on the PC, not on the phone, and is the owner's own tool: not offered to Mini. | n/a | person only |
 
 `status` arrives with Phase 2. Every other action arrives with Phase 5 (`10`), when the phone's accessibility
@@ -150,7 +153,7 @@ service and its control rules exist.
 While any control action is running, the phone shows a border and a banner ("Mini is controlling this phone, from
 the PC") with a Stop button, and Stop on either device ends it.
 
-**Widgets**: `device-status`, `calls`, `messages`, `notifications`, `phone-usage`, `phone-actions`.
+**Widgets**: `device-status`, `calls`, `messages`, `notifications`, `phone-usage`, `phone-actions`, `now-playing`.
 
 ## `mail`: a mail account
 

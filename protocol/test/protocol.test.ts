@@ -3,7 +3,7 @@ import { ERROR_CODES, eventScope, newEventSchema, SCOPES } from '../src/index.ts
 
 describe('scopes', () => {
   test('every scope in 03 exists with its kind', () => {
-    expect(Object.keys(SCOPES).length).toBe(18)
+    expect(Object.keys(SCOPES).length).toBe(20)
     expect(SCOPES['phone.reply'].kind).toBe('important')
     expect(SCOPES['mail.change'].kind).toBe('act')
     expect(SCOPES['mail.send'].kind).toBe('important')

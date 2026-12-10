@@ -86,6 +86,8 @@ A scope names one thing that can be granted. This is the canonical list; `protoc
 | `phone.screen.read` | What is on the phone's screen now | read | off |
 | `phone.control` | Tapping, typing and opening apps on the phone | act | off |
 | `phone.reply` | Sending an SMS, answering through a notification, placing a call | important | off |
+| `phone.media.read` | What music is playing on the phone, and in which app | read | off |
+| `phone.media.control` | Play, pause, next, previous, and playing a song by name on the phone | act | off |
 | `mail.read` | Reading and searching mail | read | off |
 | `mail.change` | Marking, flagging, writing a draft, archiving (act); deleting (important) | act | off |
 | `mail.send` | Sending mail | important | off |
