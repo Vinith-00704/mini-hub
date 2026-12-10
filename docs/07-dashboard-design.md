@@ -380,7 +380,7 @@ version) says "This tile is not in this version." and can still be moved or remo
 | `mail` | Mail | Recent mail | 6 x 3 | 3 x 2 | Which account (or all), unseen only |
 | `approvals` | Waiting for you | Waiting approvals with Yes and No: the "Waiting for you" tile | 4 x 2 | 3 x 2 | n/a |
 | `quick-actions` | Quick actions | Buttons the owner defines: an action or a prompt for Mini | 6 x 1 | 2 x 1 | The buttons: up to 8, each with a label |
-| `now-playing` | Now playing | What is playing on this PC and on the phone, one row each, with previous, play/pause and next | 6 x 2 | 3 x 1 | n/a |
+| `now-playing` | Now playing | What is playing on this PC and on the phone, one row each, with the album picture (56 x 56, rounded, a note when there is none), previous, play/pause and next | 6 x 2 | 3 x 1 | n/a |
 | `note` | Note | A text note | 3 x 2 | 2 x 1 | The text (at most 2,000 characters) |
 | `clock` | Clock | Time and date | 2 x 1 | 2 x 1 | Hours (as Windows does, 12-hour, 24-hour), seconds, date |
 
@@ -389,6 +389,11 @@ saved with the board as it is made (text a moment after typing stops, when the b
 closes, so a sentence is one change to undo); Esc closes. A tile with none says "This tile has no settings." A setting
 that names something that is gone (a removed phone or mail account) falls back to the default.
 
+- **Now playing** (no settings): the album picture is fetched once per picture id through the hub (`GET /v1/mini/music/art?id=`,
+  owner-only, which asks the bot for it with its token: a JPEG of at most 40 KB, 3 s) and drawn as an `<img>` whose source is
+  that JPEG's own `data:image/jpeg;base64,` text and nothing else; with none (or a failed fetch) a musical note stands in.
+  The phone's row has a picture only while the phone is playing. A picture is third-party data: it is shown on this screen
+  only, kept in memory, never written to disk or given to Mini's Claude or Gemini.
 - **Phone**: Device, a phone or this PC (a PC shows its memory, disk and uptime, with no battery).
 - **Calls**: "Missed calls only".
 - **Messages**, **Notifications**: ticks for the apps seen in the last 200 events of that kind (text messages as

@@ -85,8 +85,10 @@ floating bot, The hands endpoint, Approvals on the phone, Fitting the Nothing Ph
 ## Global Constraints
 
 - Three side jobs raised the runtime's `VERSION` (Mini alive to 9, Gemini voice and helpers to 10, then Mini Music to 11,
-  with the settings `version` at 7); this plan's raise makes it 12. Mini Music also took the phone app's 0.5.3
-  (`versionCode = 8`), so this plan's phone build is `versionCode = 9`.
+  with the settings `version` at 7); this plan's raise makes it 12. Mini Music took the phone app's 0.5.3
+  (`versionCode = 8`) and the Mini Music Card follow-up (2026-12-10) took 0.5.4 (`versionCode = 9`) and the settings
+  `version` 8 (`CONFIG_VERSION`), so this plan's phone build is `versionCode = 10` and, if it changes the settings, its
+  settings `version` is 9.
 - **The owner commits.** No task runs `git commit`, `push`, `stash`, `reset`, `checkout -- …` or anything that changes
   git's index, refs or history, in `F:\mini-hub` or `F:\claude mini-bot`. The plugin's version is raised in the same
   piece of work as its code.
@@ -677,7 +679,7 @@ MiniAssistSession.kt, MiniRecognizer.kt, Glyph.kt}`, `voice/AskActivity.kt`, `re
 widget_ask.xml, widget_today.xml, widget_bot.xml}`, `res/layout/{widget_ask.xml, widget_today.xml, widget_bot.xml}`;
 modify `AndroidManifest.xml`, `MainActivity.kt` (the tile's preferences intent, shortcut actions), `MiniService.kt` (tell
 widgets and Glyph of state changes), `ui/SettingsScreen.kt` (the Nothing card), `android/app/build.gradle.kts` (the
-optional AAR; `versionCode = 9`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
+optional AAR; `versionCode = 10`, `versionName = "0.6.0"`), `.gitignore` (`android/app/libs/`);
 `docs/08-android-app.md` (Fitting the Nothing Phone (2a), Voice > Starting it, Packages: `ui` holds Views screens).
 
 **Interfaces — Produces:** `AskActivity.open(context)`; `Widgets.refresh(context)`; `Glyph` with `val present: Boolean`
@@ -970,7 +972,7 @@ Not a code task beyond fixes found here; the owner is at both devices for the tr
 - [ ] Wait for the owner to commit and push Mini Bot 0.10.0 (the phone fetches it from the public repository); build the
   installer (`export PATH="$HOME/.cargo/bin:$PATH" && cd /f/mini-hub && npm run build:shell`); do not
   install it, the owner does.
-- [ ] With the owner's go-ahead, install the release APK 0.6.0 over the installed 0.5.3 (`versionCode = 8`): `adb install -r app-release.apk`. Nothing is
+- [ ] With the owner's go-ahead, install the release APK 0.6.0 over the installed 0.5.4 (`versionCode = 9`): `adb install -r app-release.apk`. Nothing is
   typed into the phone; no permission and no accessibility service is granted by `adb`; the Glyph debug setting is not
   touched by the controller.
 - [ ] The owner's steps below, with the owner. Write down what was seen; update `docs/10` > "Results so far" with T5's

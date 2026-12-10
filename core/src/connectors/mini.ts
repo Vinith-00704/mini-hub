@@ -36,6 +36,8 @@ export type MiniMusicRow = {
   status: 'playing' | 'paused' | 'stopped'
   can: { play: boolean; pause: boolean; next: boolean; previous: boolean }
   current: boolean
+  /** The short id of the row's album picture (the bot's `artId`), or null. Only a 16-character hex id is kept: the picture itself is fetched by `musicArt`. */
+  artId: string | null
 }
 
 /** What is playing, as the bot tells it (the runtime's `music` snapshot). `phone` says how the phone's side stands; `phoneNote` is the one sentence when it is not 'ok'. */
@@ -54,6 +56,12 @@ export const MUSIC_ACTIONS = ['play', 'pause', 'next', 'previous'] as const
 export type MusicAction = (typeof MUSIC_ACTIONS)[number]
 
 const MAX_MUSIC_ROWS = 8
+const ART_ID = /^[0-9a-f]{16}$/
+// A picture bigger than this is not taken (the bot's own cap is the same); only a JPEG in base64 is.
+const MAX_ART_BYTES = 40 * 1024
+
+/** An album picture as the bot serves it, checked again here: `{ mime: 'image/jpeg', base64 }` or null. */
+export type MusicArt = { mime: 'image/jpeg'; base64: string }
 const PHONE_STATES = ['ok', 'off', 'unlinked', 'needs-access', 'hub-down'] as const
 
 /** Third-party text for the owner's screen: control and invisible characters become spaces, runs of spaces collapse, cut to `max` characters. */
@@ -77,6 +85,7 @@ const readMusic = (raw: unknown): MiniMusic | undefined => {
       status: item.status === 'playing' || item.status === 'paused' ? item.status : 'stopped',
       can: { play: can.play === true, pause: can.pause === true, next: can.next === true, previous: can.previous === true },
       current: item.current === true,
+      artId: typeof item.artId === 'string' && ART_ID.test(item.artId) ? item.artId : null,
     })
   }
   const phone = (PHONE_STATES as readonly unknown[]).includes(m.phone) ? (m.phone as MiniMusic['phone']) : 'hub-down'
@@ -111,6 +120,8 @@ export type MiniLink = {
   stopControl(): Promise<void>
   /** Play, pause or skip on this PC's player (the bot's own switch decides). Answers with the bot's one plain sentence. `device` can only be 'pc'. */
   musicControl(action: string, device?: string): Promise<string>
+  /** The small album picture for an `artId` in `music.now`, asked of the bot with its token: null when there is none (or it does not check out: a JPEG of at most 40 KB). */
+  musicArt(id: string): Promise<MusicArt | null>
   syncLog(emit: (e: NewEvent) => void): Promise<void>
   onChange(fn: () => void): () => void
 }
@@ -310,6 +321,30 @@ export function miniConnector(opts: Options): Connector & MiniLink {
       if (device !== undefined && device !== 'pc') throw new Error('Only this PC can be controlled from here.')
       const { text } = await call<{ text?: unknown }>('POST', '/v1/music/control', { action, ...(device ? { device } : {}) }, true)
       return cleanMusic(text, 300) || 'Done.'
+    },
+    async musicArt(id) {
+      if (!ART_ID.test(id)) return null
+      const where = await info()
+      if (!where) return null
+      try {
+        const res = await doFetch(`http://127.0.0.1:${where.port}/v1/music/art?id=${id}`, {
+          headers: { authorization: `Bearer ${where.token}` },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        })
+        if (!res.ok) return null
+        // base64 is a third bigger than the picture, and the reply is a little JSON around it.
+        const length = Number(res.headers.get('content-length') ?? 0)
+        if (length > Math.ceil((MAX_ART_BYTES * 4) / 3) + 200) return null
+        const text = await res.text()
+        if (text.length > Math.ceil((MAX_ART_BYTES * 4) / 3) + 200) return null
+        const body = JSON.parse(text) as { mime?: unknown; base64?: unknown }
+        const base64 = body.base64
+        if (body.mime !== 'image/jpeg' || typeof base64 !== 'string') return null
+        if (!base64.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || Math.floor((base64.length * 3) / 4) > MAX_ART_BYTES) return null
+        return { mime: 'image/jpeg', base64 }
+      } catch {
+        return null
+      }
     },
     async syncLog(emit) {
       const { entries } = await call<{ entries?: LogEntry[] }>('GET', '/v1/computer/log')

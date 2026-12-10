@@ -54,12 +54,24 @@ export function miniRoutes(app: FastifyInstance, hub: Hub): void {
     }
   })
 
+  // The small album picture for an `artId` in `music.now` (the bot's own route, asked with its token): `{ mime: 'image/jpeg', base64 }`, or 404.
+  // The owner's own screen only; the picture is kept nowhere and goes to no agent.
+  app.get('/v1/mini/music/art', { config: { access: 'person' } }, async req => {
+    const parsed = musicArtQuery.safeParse(req.query)
+    if (!parsed.success) throw new ApiFailure(404, 'not-found', 'No such picture.')
+    const art = await hub.mini.musicArt(parsed.data.id)
+    if (art === null) throw new ApiFailure(404, 'not-found', 'No such picture.')
+    return art
+  })
+
   app.post('/v1/mini/start', { config: { access: 'person', audit: 'start-bot' } }, async () => reach(() => hub.mini.startBot()))
 
   app.post('/v1/mini/stop', { config: { access: 'person', audit: 'stop-bot' } }, async () => reach(() => hub.mini.stopBot()))
 }
 
 export const promptBody = z.object({ text: z.string().trim().min(1).max(4000), share: z.array(z.number().int().positive()).max(5).optional() })
+
+export const musicArtQuery = z.object({ id: z.string().regex(/^[0-9a-f]{16}$/) })
 
 export const musicControlBody = z.object({ action: z.enum(['play', 'pause', 'next', 'previous']) }).strict()
 

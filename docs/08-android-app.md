@@ -552,7 +552,7 @@ text of a question is never written to a log.
 
 Bottom navigation for the first four; the rest under a menu. The look follows `07`.
 
-## Music (app 0.5.3, Mini Music)
+## Music (app 0.5.4, Mini Music and its card)
 
 The PC can see and control what the phone plays (design: `docs/superpowers/specs/2026-12-10-mini-music-design.md`). Nothing
 is on by default and nothing here lets the phone act on its own: every command comes from the PC through "From my PC".
@@ -571,6 +571,13 @@ is on by default and nothing here lets the phone act on its own: every command c
   (`play`, `pause`, `next`, `previous` on the session Android ranks first, or the one that plays) and `media_play` (a song by
   name in a music app that handles Android's "play from search"; an app without it answers "I can't play in <App> on the phone
   yet"). Each answers `{ok, text, sessions}` and never throws.
+- **Album art (0.5.4).** Only `media_now` carries a picture, and only for the playing row (the first one playing): `art`, a
+  base64 JPEG, 96 x 96 at most and at most 12 KB, cut square from the middle of the session's `METADATA_KEY_ALBUM_ART`, else
+  `METADATA_KEY_ART`, else `METADATA_KEY_DISPLAY_ICON`, scaled down, its JPEG quality stepped down until it fits (a picture that
+  will not fit is simply left out). It is made on the runner's own thread each time `media_now` is asked (nothing is remembered
+  between asks), never in a `media_control` or `media_play` reply, and never on disk. The PC keeps it in memory for the Mini
+  Hub tile and the Music page (a 40 KB cap there) and Mini's Claude never sees it: `hub_act` takes `art` and any `data:image`
+  or long base64 text out of the phone's music answers before it shows them.
 - **Android's background-start limit.** If Android refuses to start the music app's screen from the background, the phone
   posts one notification with a **Play** button (the "Play buttons" channel) and answers "I put a Play button on your phone."; it
   never says it played. Not verified on a real phone yet.

@@ -108,7 +108,7 @@ Keeping the repository clean), `docs/06-connectors.md` (the generic connector li
     `invoke(cmd, args)`.
   - Retention, the network summary, and plugin 0.9.0 (`hub_*` tools).
 - **Phase 5 (plan `2026-11-23-phone-control.md`):**
-  - Phone app 0.6.0 (`versionCode = 9`), with the accessibility service `hands/MiniAccess` (`isAccessibilityTool="false"`),
+  - Phone app 0.6.0 (`versionCode = 10`), with the accessibility service `hands/MiniAccess` (`isAccessibilityTool="false"`),
     `Closed`, `OwnWindows`, `Control`, the red edge `overlay/ControlEdge`, and `consent/NeverApps`.
   - `ui/SettingsScreen.kt` and `ui/NeverScreen.kt`, the mirror, the `nothing/` tiles, widgets and assistant, and
     `voice/AskActivity`.
@@ -191,7 +191,7 @@ Keeping the repository clean), `docs/06-connectors.md` (the generic connector li
   `sp`.
 - **Versions:** Mini Hub **0.7.0**, in `core/src/hub.ts` `VERSION`, `core`, `ui`, `protocol` and `shell`
   `package.json`, `shell/src-tauri/tauri.conf.json` and `Cargo.toml` (`Cargo.lock` by cargo). Phone app **0.7.0**
-  (`versionCode = 10`). The Mini Bot plugin becomes **0.12.0** only if a task changes it (in this plan, only a Task 9
+  (`versionCode = 11`). The Mini Bot plugin becomes **0.12.0** only if a task changes it (in this plan, only a Task 9
   fix can), raised in `.claude-plugin/plugin.json` in the same piece of work.
 - **Project facts:**
   - Node 24 type stripping in the core: no enums, parameter properties or namespaces; imports use `.ts`.
@@ -848,7 +848,7 @@ Edge cases:
     `ui/look/Parts.kt` (`LookSwitch`, `ChoiceView`, `lookButton`, `WindowCard`), `ui/Kit.kt`, `overlay/Overlay.kt`
     (the bot and its panel), `overlay/ControlEdge.kt` (the banner), `voice/TalkActivity.kt`, `voice/AskActivity.kt`,
     `mirror/MirrorActivity.kt`, and the `nothing/` widgets and tiles.
-  - `android/app/build.gradle.kts` (`versionCode = 10`, `versionName = "0.7.0"`).
+  - `android/app/build.gradle.kts` (`versionCode = 11`, `versionName = "0.7.0"`).
   - Docs: `docs/08-android-app.md` (Approvals on the phone; The app's own screens: accessibility),
     `docs/03-security-and-permissions.md` (Approvals: the second way to say Yes).
   - Paths are under `android/app/src/main/java/app/minihub/phone/`.
@@ -910,7 +910,7 @@ Behaviour:
   9. The red edge's banner is reachable and its **Stop** is named "Stop Mini's control".
   10. Widgets (`RemoteViews`) set `setContentDescription` on each clickable part. Quick-settings tiles have labels and
      state descriptions.
-- **Version 0.7.0** (`versionCode = 10`).
+- **Version 0.7.0** (`versionCode = 11`).
 
 Edge cases:
 - Two questions open: the prompt answers only the one whose Yes was used.

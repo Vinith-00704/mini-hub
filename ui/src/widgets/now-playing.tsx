@@ -6,7 +6,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { post } from '../app/api.ts'
-import { useGrants, useMini, type MiniMusic, type MiniMusicRow } from '../app/queries.ts'
+import { useGrants, useMini, useMusicArt, type MiniMusic, type MiniMusicRow } from '../app/queries.ts'
 import { runAction } from '../app/tickets.ts'
 import { Button, Tag, Window } from '../components/look/index.ts'
 import { visible } from '../components/look/plainText.tsx'
@@ -26,6 +26,24 @@ const phoneReason = (music: MiniMusic): string | undefined => {
   if (music.phone === 'off') return music.phoneNote ? (/^phone\b/i.test(music.phoneNote) ? music.phoneNote : `Phone: ${music.phoneNote}`) : "Phone: Music is off in the phone's Permissions"
   if (music.phone === 'needs-access') return 'Phone: needs notification access'
   return undefined
+}
+
+/** The album picture, 56 x 56 and rounded, or a musical note while there is none. The only image source here is the JPEG the hub fetched by id. */
+function Cover({ id }: { id: string | null }) {
+  const art = useMusicArt(id)
+  const box = 'flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-control border border-line bg-soft text-ink-3'
+  if (!art.data) {
+    return (
+      <div className={box} aria-hidden="true">
+        ♪
+      </div>
+    )
+  }
+  return (
+    <div className={box}>
+      <img src={art.data} alt="" width={56} height={56} className="h-14 w-14 object-cover" draggable={false} />
+    </div>
+  )
 }
 
 export function NowPlayingTile() {
@@ -112,6 +130,7 @@ export function NowPlayingTile() {
       {rows.length === 0 && <p className="text-small text-ink-2">Nothing is playing.</p>}
       {rows.map(row => (
         <div key={row.device} className="flex items-center gap-3">
+          <Cover id={row.artId} />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
               <Tag tone="muted">{row.device === 'pc' ? 'PC' : 'Phone'}</Tag>

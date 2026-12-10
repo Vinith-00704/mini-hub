@@ -24,6 +24,7 @@ const fakeMini = (): MiniLink & { prompts: string[]; stops: number } => {
     stopBot: async () => {},
     stopControl: async () => void self.stops++,
     musicControl: async () => 'done',
+    musicArt: async () => null,
     syncLog: async () => {},
     onChange: () => () => {},
   }

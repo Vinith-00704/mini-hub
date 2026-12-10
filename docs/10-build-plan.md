@@ -58,10 +58,15 @@ code. Each has a pass mark and what happens if it fails. Run T1 first: it decide
   is now 11 and Phase 6's 12 (Phase 7 raises none), and the plans build on 0.9.2.
 - **Side job, Mini Music, built 2026-12-10 (Mini Bot 0.9.9, runtime 11, phone app 0.5.3), outside Phases 5 to 7.**
   What is playing on the PC and the phone, play/pause/next/previous, a song by name, Spotify on the PC, a hub tile. It
-  took runtime 11: Phase 5's runtime number is now 12 and Phase 6's 13 (Phase 7 raises none), Phase 5's phone build is
-  `versionCode = 9` and Phase 7's `versionCode = 10`; the plugin's reserved 0.10.0 and 0.11.0 stay. Checks by hand not
-  run yet; the owner's checklist and what was not verified are in
+  took runtime 11: Phase 5's runtime number is now 12 and Phase 6's 13 (Phase 7 raises none); the plugin's reserved
+  0.10.0 and 0.11.0 stay. Checks by hand not run yet; the owner's checklist and what was not verified are in
   `docs/superpowers/reports/2026-12-10-mini-music.md`.
+- **Side job, Mini Music Card, built 2026-12-10 (Mini Bot 0.9.10, runtime 11, settings `version` 8, phone app 0.5.4),
+  outside Phases 5 to 7.** The crab holds a media card above its head (album art, title, artist, previous / play-pause /
+  next), sings with a mic while the music plays, swaps cards when the song changes, and the Now playing tile shows the
+  album art. It raised no runtime number; it took the phone app's `versionCode = 9` and the settings `version` 8, so
+  Phase 5's phone build is now `versionCode = 10` and Phase 7's `versionCode = 11`. Checks by hand not run yet; the
+  owner's checklist and what was not verified are in `docs/superpowers/reports/2026-12-10-mini-music-card.md`.
 
 Trials T1 and T6 touch the owner's daily phone. Agree a time with them, and read "Testing safely" below first.
 

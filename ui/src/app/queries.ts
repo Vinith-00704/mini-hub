@@ -36,6 +36,8 @@ export type MiniMusicRow = {
   status: 'playing' | 'paused' | 'stopped'
   can: { play: boolean; pause: boolean; next: boolean; previous: boolean }
   current: boolean
+  /** The short id of this row's album picture, or null: the picture itself comes from `useMusicArt`. */
+  artId: string | null
 }
 /** What the bot says is playing; `phone` says how the phone's side stands and `phoneNote` is one plain sentence when it is not 'ok'. */
 export type MiniMusic = {
@@ -97,6 +99,20 @@ export type ActionInfo = { connector: string; name: string; title: string; scope
 
 export const useHubState = () => useQuery({ queryKey: ['state'], queryFn: () => api<HubState>('/v1/state'), refetchInterval: 30_000 })
 export const useMini = () => useQuery({ queryKey: ['mini'], queryFn: () => api<MiniState>('/v1/mini'), refetchInterval: 5_000 })
+/** An album picture by its id (the hub fetches it from the bot): a ready `data:image/jpeg;base64,` source, or null when there is none. Fetched once per id. */
+export const useMusicArt = (id: string | null) =>
+  useQuery({
+    queryKey: ['mini', 'music-art', id],
+    enabled: id !== null,
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      const r = await api<{ mime?: unknown; base64?: unknown }>(`/v1/mini/music/art?id=${encodeURIComponent(id ?? '')}`)
+      // Only a JPEG's own base64 is ever turned into an image source here.
+      return r.mime === 'image/jpeg' && typeof r.base64 === 'string' && /^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(r.base64) ? `data:image/jpeg;base64,${r.base64}` : null
+    },
+  })
 export const useConversation = () =>
   useQuery({
     queryKey: ['mini', 'conversation'],

@@ -10,16 +10,19 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Base64
 import android.util.Log
 import app.minihub.phone.R
 import app.minihub.phone.hands.MiniAccess
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
 /** Which of the four controls a media session offers. */
 class MediaCan(val play: Boolean, val pause: Boolean, val next: Boolean, val previous: Boolean)
@@ -105,8 +108,11 @@ class MediaWatcher(private val shared: Shared) {
 
     // ---- the answers the PC gets ----
 
-    /** `media_now`: the sessions, and a sentence. */
-    fun now(): String = answer {
+    /**
+     * `media_now`: the sessions, and a sentence. The playing row (the first one) also carries `art`, a small album picture (see [art]) when
+     * the player has one: only here, never in a control or play reply, and with no memory of what was sent before.
+     */
+    fun now(): String = answer(withArt = true) {
         if (!hasAccess()) return@answer Said(false, NEEDS_ACCESS)
         val rows = sessions()
         val playing = rows.firstOrNull { it.status == "playing" }
@@ -120,7 +126,7 @@ class MediaWatcher(private val shared: Shared) {
     fun playAnswer(args: JSONObject): String = answer { play(args.optString("query"), args.optString("app").ifEmpty { null }) }
 
     /** The answer as the hub reads it: `{ok, text, sessions}`. Whatever goes wrong here is a plain `ok:false`, never a throw. */
-    private fun answer(block: () -> Said): String {
+    private fun answer(withArt: Boolean = false, block: () -> Said): String {
         val said = try {
             block()
         } catch (e: RuntimeException) {
@@ -132,7 +138,52 @@ class MediaWatcher(private val shared: Shared) {
         } catch (e: RuntimeException) {
             emptyList()
         }
-        return JSONObject().put("ok", said.ok).put("text", said.text).put("sessions", JSONArray().apply { rows.forEach { put(json(it)) } }).toString()
+        // The picture of the playing row, read once for this answer (never kept): the row the sentence is about.
+        val playing = if (withArt) rows.firstOrNull { it.status == "playing" } else null
+        val picture = if (playing != null) {
+            try {
+                controllers().firstOrNull { it.packageName == playing.pkg }?.let { art(it.metadata) }
+            } catch (e: RuntimeException) {
+                null
+            }
+        } else null
+        return JSONObject().put("ok", said.ok).put("text", said.text).put("sessions", JSONArray().apply {
+            rows.forEach { r -> put(json(r).also { if (r === playing && picture != null) it.put("art", picture) }) }
+        }).toString()
+    }
+
+    /**
+     * The song's picture as base64 of a 96 x 96 JPEG of at most [ART_MAX_BYTES], from the session's album art, else its art, else its
+     * display icon; null when there is none or it will not fit. The picture is cut square from the middle, scaled down (never up past
+     * its own size), and its quality stepped down until it fits. Kept nowhere.
+     */
+    private fun art(md: android.media.MediaMetadata?): String? {
+        if (md == null) return null
+        val source = listOf(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, android.media.MediaMetadata.METADATA_KEY_ART, android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            .firstNotNullOfOrNull { key -> md.getBitmap(key)?.takeIf { it.width > 0 && it.height > 0 } } ?: return null
+        val side = minOf(source.width, source.height)
+        var square: Bitmap? = null
+        var small: Bitmap? = null
+        try {
+            // Hardware bitmaps cannot be read back: copy to software first when needed.
+            val readable = if (source.config == Bitmap.Config.HARDWARE) (source.copy(Bitmap.Config.ARGB_8888, false) ?: return null) else source
+            square = Bitmap.createBitmap(readable, (readable.width - side) / 2, (readable.height - side) / 2, side, side)
+            small = if (side > ART_SIDE) Bitmap.createScaledBitmap(square, ART_SIDE, ART_SIDE, true) else square
+            for (quality in ART_QUALITIES) {
+                val out = ByteArrayOutputStream()
+                small.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                if (out.size() <= ART_MAX_BYTES) return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            }
+            return null
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "art: ${e.javaClass.simpleName}")
+            return null
+        } catch (e: OutOfMemoryError) {
+            return null
+        } finally {
+            if (small != null && small !== square) small.recycle()
+            if (square != null && square !== source) square.recycle()
+        }
     }
 
     private fun json(r: MediaRow) = JSONObject()
@@ -325,6 +376,9 @@ class MediaWatcher(private val shared: Shared) {
         private const val SETTLE_MS = 2_000L
         private const val SEEN_MS = 8_000L
         private const val TIMEOUT_MS = 10 * 60_000L
+        private const val ART_SIDE = 96
+        private const val ART_MAX_BYTES = 12 * 1024
+        private val ART_QUALITIES = intArrayOf(80, 65, 50, 35, 20)
         private val ACTIONS = setOf("play", "pause", "next", "previous")
         const val NEEDS_ACCESS = "Needs notification access: allow Mini in Android's notification access settings to see or control music."
 
